@@ -9,10 +9,10 @@
 
   // midi は 1弦（細い方）から順
   const INSTRUMENTS = {
-    guitar: { label: 'ギター（6弦）', scale: 648, frets: 22, midi: [64, 59, 55, 50, 45, 40] },
-    bass4: { label: 'ベース（4弦）', scale: 864, frets: 21, midi: [43, 38, 33, 28] },
-    bass5: { label: 'ベース（5弦 Low B）', scale: 864, frets: 24, midi: [43, 38, 33, 28, 23] },
-    bass6: { label: 'ベース（6弦 High C / Low B）', scale: 864, frets: 24, midi: [48, 43, 38, 33, 28, 23] },
+    guitar: { label: ['ギター（6弦）', 'Guitar (6-string)'], scale: 648, frets: 22, midi: [64, 59, 55, 50, 45, 40] },
+    bass4: { label: ['ベース（4弦）', 'Bass (4-string)'], scale: 864, frets: 21, midi: [43, 38, 33, 28] },
+    bass5: { label: ['ベース（5弦 Low B）', 'Bass (5-string, low B)'], scale: 864, frets: 24, midi: [43, 38, 33, 28, 23] },
+    bass6: { label: ['ベース（6弦 High C / Low B）', 'Bass (6-string, high C / low B)'], scale: 864, frets: 24, midi: [48, 43, 38, 33, 28, 23] },
   };
 
   // Buzz Feiten: [開放セント, 押弦セント, 押弦フレット]。出典は US5955689 の Tempered Tuning Tables。
@@ -426,6 +426,9 @@
   }
   const SADDLE_PER_17F = 1 / (1 - 2 ** (-16 / 12)); // 1F を押さえて 17F で 1mm 変えるのに、サドルを動かす mm
 
-  const api = { INSTRUMENTS, noteName, midiFreq, buzzFeiten, blank, instrument, restore, restoreAll, centsPerMm, target, fill, fit, predict, detect, createCapture, level, createDecay, sustainModel, strikeTone, buzzModel, diagnose, BUZZ, BUZZ_HARD, SETUP, resonances, neckAdvice, nutAdvice, heightAdvice, SADDLE_PER_17F };
+  // 望む順に並んだ言語コードから、使えるものを選ぶ。日本語も英語も無ければ英語
+  const pickLang = list => list.map(l => String(l).toLowerCase().split(/[-_]/)[0]).find(l => l === 'ja' || l === 'en') ?? 'en';
+
+  const api = { pickLang, INSTRUMENTS, noteName, midiFreq, buzzFeiten, blank, instrument, restore, restoreAll, centsPerMm, target, fill, fit, predict, detect, createCapture, level, createDecay, sustainModel, strikeTone, buzzModel, diagnose, BUZZ, BUZZ_HARD, SETUP, resonances, neckAdvice, nutAdvice, heightAdvice, SADDLE_PER_17F };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

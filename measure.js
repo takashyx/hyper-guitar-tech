@@ -7,23 +7,24 @@
   const take = (map, { s, n }, v) => { const c = map[s][n] ??= []; if (v) map[s][n] = [...c, v.map(x => x == null ? null : +x.toFixed(3))].slice(-KEEP); };
   const topSec = () => Math.max(4, ...M.sus.cells.flat().map(c => c?.sec ?? 0));
   const isDead = c => c?.ratio != null && c.ratio <= DEAD;
+  const secs = c => `${c.sec.toFixed(1)} ${tr('秒', 's')}`;
 
   // 列ごとの見た目。cell = { pole, amt, text, tip, cls } | null
   const LAYERS = {
-    cents: { title: 'オクターブ', sum: '平均', cell: (s, n) => { if (!n) return S.open[s] == null ? null : { pole: 'mid', amt: 0, text: '0', tip: 'オクターブの基準' }; const v = OCT.measured(s)[n]; if (v == null) return null; const [pole, amt] = OCT.tint(v); return { pole, amt, text: sg(v, 0).replace('+', ''), tip: `${sg(v)} セント` }; },
-      legend: '<div class="legend">低い<i></i>高い</div>' },
-    sus: { title: 'サステイン', sum: 'デッドポイント', cell: (s, n) => { const c = M.sus.cells[s][n]; if (!c) return null; return { pole: short(c) ? 'bad' : 'sus', amt: isDead(c) ? 1 : short(c) ? .45 : c.sec / topSec() * .8, cls: isDead(c) ? 'bad' : '', text: c.sec.toFixed(1), tip: `${c.sec.toFixed(1)} 秒${c.ratio == null ? '' : `、まわりの ${pct(c.ratio)}%`}` }; },
-      legend: '<div class="legend">短い<i class="sus"></i>長い<span><b class="chip bad"></b>デッドポイント <b class="chip half"></b>弱め</span></div>' },
-    buzz: { title: 'ビビリ', sum: 'ビビリ', cell: (s, n) => { const c = M.buzz.cells[s][n]; if (!c) return null; const hard = c.v >= C.BUZZ_HARD; return { pole: 'bad', amt: buzzing(c) ? hard ? 1 : .45 : 0, cls: hard ? 'bad' : '', text: c.v == null ? '…' : buzzing(c) ? hard ? '強' : '弱' : '', tip: c.v == null ? '測定中（8か所たまると判定します）' : buzzing(c) ? `ビビリ${c.ear ? '（耳で確認）' : ` +${c.v.toFixed(0)} dB`}` : 'きれい' }; },
-      legend: '<div class="legend"><span><b class="chip bad"></b>強い <b class="chip half"></b>弱い <b class="chip"></b>きれい</span></div>' },
+    cents: { title: ['オクターブ', 'Intonation'], sum: ['平均', 'Average'], cell: (s, n) => { if (!n) return S.open[s] == null ? null : { pole: 'mid', amt: 0, text: '0', tip: tr('オクターブの基準', 'reference for intonation') }; const v = OCT.measured(s)[n]; if (v == null) return null; const [pole, amt] = OCT.tint(v); return { pole, amt, text: sg(v, 0).replace('+', ''), tip: cents(v) }; },
+      legend: () => `<div class="legend">${tr('低い', 'Flat')}<i></i>${tr('高い', 'Sharp')}</div>` },
+    sus: { title: ['サステイン', 'Sustain'], sum: ['デッドポイント', 'Dead spots'], cell: (s, n) => { const c = M.sus.cells[s][n]; if (!c) return null; return { pole: short(c) ? 'bad' : 'sus', amt: isDead(c) ? 1 : short(c) ? .45 : c.sec / topSec() * .8, cls: isDead(c) ? 'bad' : '', text: c.sec.toFixed(1), tip: `${secs(c)}${c.ratio == null ? '' : tr(`、まわりの ${pct(c.ratio)}%`, `, ${pct(c.ratio)}% of its neighbors`)}` }; },
+      legend: () => `<div class="legend">${tr('短い', 'Short')}<i class="sus"></i>${tr('長い', 'Long')}<span><b class="chip bad"></b>${tr('デッドポイント', 'Dead spot')} <b class="chip half"></b>${tr('弱め', 'Weak')}</span></div>` },
+    buzz: { title: ['ビビリ', 'Buzz'], sum: ['ビビリ', 'Buzzing notes'], cell: (s, n) => { const c = M.buzz.cells[s][n]; if (!c) return null; const hard = c.v >= C.BUZZ_HARD; return { pole: 'bad', amt: buzzing(c) ? hard ? 1 : .45 : 0, cls: hard ? 'bad' : '', text: c.v == null ? '…' : buzzing(c) ? hard ? tr('強', '++') : tr('弱', '+') : '', tip: c.v == null ? tr('測定中（8か所たまると判定します）', 'measuring (judged once 8 notes are in)') : buzzing(c) ? `${tr('ビビリ', 'buzz')}${c.ear ? tr('（耳で確認）', ' (by ear)') : ` +${c.v.toFixed(0)} dB`}` : tr('きれい', 'clean') }; },
+      legend: () => `<div class="legend"><span><b class="chip bad"></b>${tr('強い', 'Strong (++)')} <b class="chip half"></b>${tr('弱い', 'Weak (+)')} <b class="chip"></b>${tr('きれい', 'Clean')}</span></div>` },
   };
   // 縦向きのマップ。上がナット、左が低音弦（ネックを立てて正面から見た向き）
   const shownFrets = () => { const L = new Set(strings().flatMap(s => fretList(s))); return Array.from({ length: S.frets + 1 }, (_, n) => n).filter(n => L.has(n) || strings().some(s => S.rel[s][n] != null && n)); };
   const vmap = (key, at) => {
     const { title, cell } = LAYERS[key], strs = strings().reverse(), dots = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
-    return `<table class="vmap" aria-label="${title}マップ"><tr><th></th>${strs.map(s => `<th scope="col" class="${at?.s === s ? 'on' : ''}" title="${sname(s)}">${C.noteName(midi()[s]).replace(/\d/, '')}</th>`).join('')}</tr>
+    return `<table class="vmap" aria-label="${tr(`${title[0]}マップ`, `${title[1]} map`)}"><tr><th></th>${strs.map(s => `<th scope="col" class="${at?.s === s ? 'on' : ''}" title="${sname(s)}">${C.noteName(midi()[s]).replace(/\d/, '')}</th>`).join('')}</tr>
       ${shownFrets().map(n => `<tr><th scope="row" class="${dots.includes(n) ? 'dot' : ''} ${at?.n === n ? 'on' : ''}">${n}</th>${strs.map(s => {
-        const v = cell(s, n), here = at && at.s === s && at.n === n, tip = `${place(s, n)} ${C.noteName(midi()[s] + n)}: ${v ? v.tip : '未測定'}`;
+        const v = cell(s, n), here = at && at.s === s && at.n === n, tip = `${place(s, n)} ${C.noteName(midi()[s] + n)}: ${v ? v.tip : tr('未測定', 'not measured')}`;
         const cls = ['cell', !v && 'none', v?.amt > .75 && 'strong', v?.cls, here && 'cur', flash?.s === s && flash.n === n && 'hit'].filter(Boolean).join(' ');
         return `<td><button data-cell="${s},${n}" class="${cls}" title="${tip}" aria-label="${tip}" style="--pole:var(--${v?.pole ?? 'mid'});--amt:${pct(clamp(v?.amt ?? 0, 0, 1))}%">${v?.text ?? ''}</button></td>`;
       }).join('')}</tr>`).join('')}</table>`;
@@ -35,7 +36,7 @@
     return [e.length ? +(e.reduce((a, b) => a + b, 0) / e.length).toFixed(1) : 0, M.sus.cells.flat().filter(isDead).length, M.why.total];
   };
   const head = key => { const k = ['cents', 'sus', 'buzz'].indexOf(key), v = summary()[k], was = S.prev?.[k], show = x => x.toFixed(k ? 0 : 1);
-    return `<h3><button data-layer="${key}" aria-pressed="${layer === key}" title="上の3Dに出す">${LAYERS[key].title}${key === 'buzz' ? BETA : ''}</button></h3><p class="sum">${LAYERS[key].sum} ${was == null ? '' : `<span class="sub">${show(was)} →</span> `}<b class="${k && v ? 'badtext' : ''}">${ready() ? show(v) : '–'}</b>${k ? '' : ' セント'}</p>`; };
+    return `<h3><button data-layer="${key}" aria-pressed="${layer === key}" title="${tr('上の3Dに出す', 'Show in the 3D view above')}">${tr(...LAYERS[key].title)}${key === 'buzz' ? beta() : ''}</button></h3><p class="sum">${tr(...LAYERS[key].sum)} ${was == null ? '' : `<span class="sub">${show(was)} →</span> `}<b class="${k && v ? 'badtext' : ''}">${ready() ? show(v) : '–'}</b>${k ? '' : tr(' セント', ' cents')}</p>`; };
 
   const record = p => {
     const at = cur, { s, n } = at;
@@ -44,8 +45,8 @@
     take(S.buzz, at, p.buzz && [p.buzz.r, p.buzz.l]);
     S.tuned[s] = false; lastAt = at; think();
     const c = M.sus.cells[s][n], b = M.buzz.cells[s][n];
-    const out = [n ? `${sg(OCT.measured(s)[n])} セント` : '基準にしました', p.sus && c && `${c.sec.toFixed(1)} 秒${isDead(c) ? '（デッドポイント）' : short(c) ? '（短め）' : ''}`, b?.v != null && (buzzing(b) ? 'ビビリあり' : 'ビビリなし')].filter(Boolean).join('・');
-    ok(`${n ? `${s + 1}弦 ${n}F` : `${s + 1}弦の開放`}: ${out}${doubt(at) ? '。あとでもう1回測ります' : ''}`, at);
+    const out = [n ? cents(OCT.measured(s)[n]) : tr('基準にしました', 'set as the reference'), p.sus && c && `${secs(c)}${isDead(c) ? tr('（デッドポイント）', ' (dead spot)') : short(c) ? tr('（短め）', ' (a bit short)') : ''}`, b?.v != null && (buzzing(b) ? tr('ビビリあり', 'buzz') : tr('ビビリなし', 'no buzz'))].filter(Boolean).join(tr('・', ' · '));
+    ok(`${n ? tr(brief(s, n), place(s, n)) : tr(`${s + 1}弦の開放`, place(s, n))}: ${out}${doubt(at) ? tr('。あとでもう1回測ります', '. You’ll play this one again later') : ''}`, at);
     advance(after(at)); render();
   };
 
@@ -53,61 +54,61 @@
     const { s, n } = cur, near = M.sus.cells[s].filter(c => c?.ratio != null), usual = near.length ? near.reduce((a, c) => a + c.sec / c.ratio, 0) / near.length : topSec(); // その弦の傾向どおりの減り方
     const again = S.buzz[s][n]?.length || S.sus[s][n]?.length;
     return {
-      top: `<div class="top">${heading(cur)}${status}</div>`,
+      top: `<div class="top">${heading(cur)}${status()}</div>`,
       cents: `<p class="read" id="read">–</p>${gauge(0)}`,
-      sus: `<p class="read" id="readS">${n ? '–' : '開放は対象外'}</p><svg class="curve" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 33.3H300M0 66.6H300M100 0V100M200 0V100"/><path id="usual" d="M0 0L300 ${(300 / usual).toFixed(1)}"/><polyline id="curve"/></svg><p class="axis" aria-hidden="true"><span>0 秒</span><span>1</span><span>2</span><span>3 秒</span></p>`,
-      buzz: `<p class="read" id="readB">–</p>${buzzbar}`,
-      help: (again ? '<b>確認のため、もう1回測ります。</b>' : '') + (n ? 'いつもの強さで弾いて、2秒ほどそのまま鳴らします。' : 'まず開放弦です。±50セント以内なら、ぴったりでなくても測れます。') + 'ほかの弦は手で止めてください。',
+      sus: `<p class="read" id="readS">${n ? '–' : tr('開放は対象外', 'Skipped')}</p><svg class="curve" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 33.3H300M0 66.6H300M100 0V100M200 0V100"/><path id="usual" d="M0 0L300 ${(300 / usual).toFixed(1)}"/><polyline id="curve"/></svg><p class="axis" aria-hidden="true"><span>${tr('0 秒', '0 s')}</span><span>1</span><span>2</span><span>${tr('3 秒', '3 s')}</span></p>`,
+      buzz: `<p class="read" id="readB">–</p>${buzzbar()}`,
+      help: (again ? tr('<b>確認のため、もう1回測ります。</b>', '<b>One more time, to double-check.</b> ') : '') + (n ? tr('いつもの強さで弾いて、2秒ほどそのまま鳴らします。', 'Play at your usual strength and let it ring for about 2 seconds. ') : tr('まず開放弦です。±50セント以内なら、ぴったりでなくても測れます。', 'Open string first. It doesn’t have to be perfectly in tune; within ±50 cents is fine. ')) + tr('ほかの弦は手で止めてください。', 'Mute the other strings with your hand. '),
     };
   };
   // 直前に測った所（または選んだ所）の3つの値と、耳での判定
   const detail = () => {
     const p = cur && S.buzz[cur.s][cur.n] ? cur : lastAt; if (!p) return '';
     const { s, n } = p, v = Object.values(LAYERS).map(l => l.cell(s, n)?.tip).filter(Boolean), b = M.buzz.cells[s][n];
-    return `<div class="row detail"><b>${place(s, n)}</b><span>${v.join('・')}</span>
-      ${b ? `<button data-ear="${s},${n}" aria-pressed="${b.ear === true}">ビビって聞こえた</button>${buzzing(b) ? `<button data-clean="${s},${n}">ビビっていない</button>` : ''}` : ''}<button data-forget="${s},${n}">この測定を消す</button></div>`;
+    return `<div class="row detail"><b>${place(s, n)}</b><span>${v.join(tr('・', ' · '))}</span>
+      ${b ? `<button data-ear="${s},${n}" aria-pressed="${b.ear === true}">${tr('ビビって聞こえた', 'I heard buzz')}</button>${buzzing(b) ? `<button data-clean="${s},${n}">${tr('ビビっていない', 'No buzz here')}</button>` : ''}` : ''}<button data-forget="${s},${n}">${tr('この測定を消す', 'Delete this measurement')}</button></div>`;
   };
 
   // ---- 診断 ----
   const WHY = {
-    none: '目立ったビビリはありません。',
-    flat: 'ロー側（1〜5F）だけがビビっています。反り不足のときの出方です。',
-    bowed: 'ハイ側（12F〜）だけがビビっています。反りすぎか、ハイ側の弦高不足のときの出方です。',
-    low: 'ビビリが片側に偏らず出ています。弦高が低いときの出方です。',
+    none: ['目立ったビビリはありません。', 'No noticeable buzz. '],
+    flat: ['ロー側（1〜5F）だけがビビっています。反り不足のときの出方です。', 'Only the low frets (1–5) buzz. That’s the pattern of too little relief. '],
+    bowed: ['ハイ側（12F〜）だけがビビっています。反りすぎか、ハイ側の弦高不足のときの出方です。', 'Only the high frets (12 and up) buzz. That’s the pattern of too much relief, or action that’s too low up there. '],
+    low: ['ビビリが片側に偏らず出ています。弦高が低いときの出方です。', 'The buzz isn’t limited to one end. That’s the pattern of low action. '],
   };
-  const list = c => c.map(({ s, n }) => `${s + 1}弦 ${n}F`).join('、');
+  const list = c => comma(c.map(({ s, n }) => brief(s, n)));
   const report = () => {
     if (!ready()) return '';
     const { why } = M, sharp = strings().filter(OCT.sharp), rest = why.total - why.nut.length, [avg] = summary(), oct = OCT.forecast(), D = M.sus.cells.flatMap((r, s) => r.map((c, n) => ({ s, n, ...c }))).filter(c => short(c)).sort((a, b) => a.ratio - b.ratio), waves = C.resonances(M.sus.cells, midi(), S.a4, WEAK);
     const heardAll = M.buzz.cells.flat().some(c => c?.v != null), judged = M.sus.cells.flat().some(c => c?.ratio != null);
     const line = (i, name, text) => `<li><button data-step="${i}">${name}</button><span>${text}</span></li>`;
-    return `<section><h2>診断と、調整の順番</h2><ol class="plan">
-      ${line(2, 'ネック', `${heardAll ? WHY[why.shape] : 'ビビリは、まだ判定できるだけの測定がありません。'}${S.relief == null ? '反りの実測値と合わせて判断します。' : ''}`)}
-      ${line(3, 'ナット', `${why.nut.length ? `${why.nut.map(sname).join('、')} は開放弦だけがビビっています（溝が低いときの出方）。` : ''}${sharp.length ? `${sharp.map(sname).join('、')} は 1〜3F が高めです（溝が高いときの出方）。` : ''}1F とのすき間を測って判断します。`)}
-      ${line(4, 'オクターブ', oct == null ? '測定が足りません。' : `平均 ${avg.toFixed(1)} → ${oct.toFixed(1)} セントまで合わせられる見込みです。`)}
-      ${line(5, '弦高', rest ? `${rest} か所のビビリを見ながら決めます。` : `${why.nut.length ? 'ナット以外の' : ''}ビビリがないので、下げる余地があるか確かめます。`)}</ol>
-      ${why.high.length ? `<p class="badtext"><b>${why.high.join('・')}F のフレットが高い（または手前が低い）可能性があります。</b></p><p class="sub">その手前だけがビビり、そこで急に止まっています。反りや弦高では直りにくいので、フレットのすり合わせを相談してください。</p>` : ''}
-      <p class="sub">ビビリの判定はベータ版です。耳で聞いた印象と違う所は、マスを選んで直してください。<a href="#help-buzz">判定のしかた</a></p>
-      ${M.buzz.dark ? '<p class="warntext">高い音がほとんど入ってきていないため、ビビリを判定できていません。トーンを全開にして測り直してください。</p>' : ''}</section>
-      <section><h2>デッドポイントと共振</h2>
+    return `<section><h2>${tr('診断と、調整の順番', 'Diagnosis and order of adjustment')}</h2><ol class="plan">
+      ${line(2, tr('ネック', 'Neck'), `${heardAll ? tr(...WHY[why.shape]) : tr('ビビリは、まだ判定できるだけの測定がありません。', 'Not enough measurements yet to judge buzz. ')}${S.relief == null ? tr('反りの実測値と合わせて判断します。', 'Decide together with the relief you measure.') : ''}`)}
+      ${line(3, tr('ナット', 'Nut'), `${why.nut.length ? tr(`${comma(why.nut.map(sname))} は開放弦だけがビビっています（溝が低いときの出方）。`, `Buzz only when open (the pattern of a slot that’s too low): ${comma(why.nut.map(sname))}. `) : ''}${sharp.length ? tr(`${comma(sharp.map(sname))} は 1〜3F が高めです（溝が高いときの出方）。`, `Sharp on frets 1–3 (the pattern of a slot that’s too high): ${comma(sharp.map(sname))}. `) : ''}${tr('1F とのすき間を測って判断します。', 'Measure the gap at fret 1 to decide.')}`)}
+      ${line(4, tr('オクターブ', 'Intonation'), oct == null ? tr('測定が足りません。', 'Not enough measurements.') : tr(`平均 ${avg.toFixed(1)} → ${oct.toFixed(1)} セントまで合わせられる見込みです。`, `The average error should come down from ${avg.toFixed(1)} to ${oct.toFixed(1)} cents.`))}
+      ${line(5, tr('弦高', 'Action'), rest ? tr(`${rest} か所のビビリを見ながら決めます。`, `Set it while watching the ${many(rest, 'buzzing note')}.`) : tr(`${why.nut.length ? 'ナット以外の' : ''}ビビリがないので、下げる余地があるか確かめます。`, `No buzz${why.nut.length ? ' apart from the nut' : ''}, so check whether it can go lower.`))}</ol>
+      ${why.high.length ? `<p class="badtext"><b>${tr(`${why.high.join('・')}F のフレットが高い（または手前が低い）可能性があります。`, `Possible high fret (or a low one just before it): ${comma(why.high)}.`)}</b></p><p class="sub">${tr('その手前だけがビビり、そこで急に止まっています。反りや弦高では直りにくいので、フレットのすり合わせを相談してください。', 'Only the notes just before it buzz, and the buzz stops abruptly there. Relief and action rarely fix this, so ask a repair shop about leveling the frets.')}</p>` : ''}
+      <p class="sub">${tr('ビビリの判定はベータ版です。耳で聞いた印象と違う所は、マスを選んで直してください。', 'Buzz detection is in beta. If your ears disagree, select the cell and correct it. ')}<a href="#help-buzz">${tr('判定のしかた', 'How it’s judged')}</a></p>
+      ${M.buzz.dark ? `<p class="warntext">${tr('高い音がほとんど入ってきていないため、ビビリを判定できていません。トーンを全開にして測り直してください。', 'Buzz can’t be judged because almost no high frequencies are coming in. Turn the tone all the way up and measure again.')}</p>` : ''}</section>
+      <section><h2>${tr('デッドポイントと共振', 'Dead spots and resonance')}</h2>
       ${D.length ? `<div class="cards">${waves.map(resonance).join('')}</div>
-      <div class="scroll"><table class="list"><tr><th>場所</th><th>音</th><th>周波数</th><th>サステイン</th><th>まわりとの比</th><th>判定</th></tr>
-      ${D.map(c => `<tr><td><b>${place(c.s, c.n)}</b></td><td>${C.noteName(midi()[c.s] + c.n)}</td><td>${C.midiFreq(midi()[c.s] + c.n, S.a4).toFixed(1)} Hz</td><td>${c.sec.toFixed(1)} 秒</td><td>${pct(c.ratio)}%</td><td>${isDead(c) ? '<b class="badtext">デッドポイント</b>' : '弱め'}</td></tr>`).join('')}</table></div>
-      <p class="sub">弾く強さの影響は取り除いてあります。ネックやボディの共振が原因なので、反りや弦高の調整ではほとんど動きません。<a href="#help-dead">対策を見る</a></p>` : judged ? '<p class="done">✓ デッドポイントは見つかっていません</p>' : '<p class="sub">1本の弦で5か所測ると判定を始めます。</p>'}</section>`;
+      <div class="scroll"><table class="list"><tr><th>${tr('場所', 'Position')}</th><th>${tr('音', 'Note')}</th><th>${tr('周波数', 'Frequency')}</th><th>${tr('サステイン', 'Sustain')}</th><th>${tr('まわりとの比', 'vs. neighbors')}</th><th>${tr('判定', 'Verdict')}</th></tr>
+      ${D.map(c => `<tr><td><b>${place(c.s, c.n)}</b></td><td>${C.noteName(midi()[c.s] + c.n)}</td><td>${C.midiFreq(midi()[c.s] + c.n, S.a4).toFixed(1)} Hz</td><td>${secs(c)}</td><td>${pct(c.ratio)}%</td><td>${isDead(c) ? `<b class="badtext">${tr('デッドポイント', 'Dead spot')}</b>` : tr('弱め', 'Weak')}</td></tr>`).join('')}</table></div>
+      <p class="sub">${tr('弾く強さの影響は取り除いてあります。ネックやボディの共振が原因なので、反りや弦高の調整ではほとんど動きません。', 'The effect of how hard you played is removed. Dead spots come from neck and body resonances, so adjusting relief or action barely moves them. ')}<a href="#help-dead">${tr('対策を見る', 'What you can do')}</a></p>` : judged ? `<p class="done">✓ ${tr('デッドポイントは見つかっていません', 'No dead spots found')}</p>` : `<p class="sub">${tr('1本の弦で5か所測ると判定を始めます。', 'Judging starts once 5 notes on one string are measured.')}</p>`}</section>`;
   };
   // 共振1つ分。弦の音と重なるほど余韻が短くなる
   const resonance = w => {
-    const note = Math.round(w.m), off = (w.m - note) * 100, down = w.cells[0];
-    return `<div class="card"><p class="sub">推定した固有周波数</p><p class="hz"><b>${w.f.toFixed(w.f < 100 ? 1 : 0)}</b> Hz <span class="sub">± ${(w.f * (2 ** (w.err / 1200) - 1)).toFixed(1)}</span></p>
-      <p>${C.noteName(note)} から ${sg(off, 0)} セント・鋭さ Q ≈ ${w.q.toFixed(0)}</p>
-      <ul class="sub"><li>影響を受けた所: ${list(w.cells)}</li>
-      ${w.same.length ? `<li>同じ ${C.noteName(note)} でも伸びる所: ${list(w.same)}（こちらで弾けば避けられます）</li>` : ''}
-      <li>共振は動かないので、半音下げチューニングだと ${down.s + 1}弦 ${down.n + 1}F あたりへ移ります</li>
-      <li>重りをヘッドに付けて約 ${(w.f * (1 - 2 ** (-(50 + off) / 1200))).toFixed(1)} Hz 下げると、音と音の間に入って目立ちにくくなります</li></ul></div>`;
+    const note = Math.round(w.m), off = (w.m - note) * 100, down = w.cells[0], lower = (w.f * (1 - 2 ** (-(50 + off) / 1200))).toFixed(1);
+    return `<div class="card"><p class="sub">${tr('推定した固有周波数', 'Estimated resonant frequency')}</p><p class="hz"><b>${w.f.toFixed(w.f < 100 ? 1 : 0)}</b> Hz <span class="sub">± ${(w.f * (2 ** (w.err / 1200) - 1)).toFixed(1)}</span></p>
+      <p>${tr(`${C.noteName(note)} から ${sg(off, 0)} セント・鋭さ`, `${sg(off, 0)} cents from ${C.noteName(note)} · sharpness`)} Q ≈ ${w.q.toFixed(0)}</p>
+      <ul class="sub"><li>${tr('影響を受けた所', 'Affected')}: ${list(w.cells)}</li>
+      ${w.same.length ? `<li>${tr(`同じ ${C.noteName(note)} でも伸びる所: ${list(w.same)}（こちらで弾けば避けられます）`, `Same ${C.noteName(note)}, but it rings: ${list(w.same)} (play it there to avoid the problem)`)}</li>` : ''}
+      <li>${tr(`共振は動かないので、半音下げチューニングだと ${down.s + 1}弦 ${down.n + 1}F あたりへ移ります`, `The resonance stays put, so tuning down a half step moves it to around ${brief(down.s, down.n + 1)}`)}</li>
+      <li>${tr(`重りをヘッドに付けて約 ${lower} Hz 下げると、音と音の間に入って目立ちにくくなります`, `A weight on the headstock that lowers it by about ${lower} Hz puts it between two notes, where it’s less noticeable`)}</li></ul></div>`;
   };
 
   STEPS[1] = {
-    title: '測定とマップ',
+    title: ['測定とマップ', 'Measure'],
     done: () => cells().every(known),
     reset: () => { lastAt = null; },
     goal() {
@@ -123,21 +124,21 @@
         rows: strings().map(rows), max: { cents: OCT.SCALE_MAX, sus: 0.7, buzz: BUZZ_MAX }[layer], known: (s, n) => layer !== 'cents' || S.rel[s][n] != null,
         tint: layer === 'cents' ? OCT.tint : (v, s, n) => { const c = cell(s, n); return c ? [c.pole, c.amt] : ['mid', 0]; },
         saddles: strings().map(s => ({ now: S.pos[s], goal: null, ok: false })), act: null,
-        caption: { cents: 'オクターブのズレ：棒が高いほど大きいズレ。青は低い、オレンジは高い', sus: 'サステイン：棒が高いほど、まわりより早く消える音。赤がデッドポイント', buzz: 'ビビリ：棒が高いほど強いビビリ' }[layer],
+        caption: { cents: tr('オクターブのズレ：棒が高いほど大きいズレ。青は低い、オレンジは高い', 'Intonation: taller = further off, blue flat, orange sharp'), sus: tr('サステイン：棒が高いほど、まわりより早く消える音。赤がデッドポイント', 'Sustain: taller = dies out sooner, red = dead spot'), buzz: tr('ビビリ：棒が高いほど強いビビリ', 'Buzz: taller = stronger') }[layer],
       };
     },
     view() {
       const L = cells(), got = L.filter(known).length, m = cur && measureStage();
-      return `<section class="lab"><progress max="${L.length}" value="${got}" aria-label="測定の進み"></progress>
-        <div class="${m ? 'stage' : ''}" ${m ? 'id="stage" data-state="wait" data-zone="0"' : ''}>${m ? m.top : `<p class="big done">✓ 全部測れました</p>`}
-        <div class="cols">${Object.keys(LAYERS).map(k => `<div class="col">${head(k)}${m ? `<div class="meter">${m[k]}</div>` : ''}${vmap(k, cur)}${LAYERS[k].legend}</div>`).join('')}</div>
-        ${m ? `<p class="sub">${m.help}マスを押すと、そこを測ります。</p>` : ''}</div>
+      return `<section class="lab"><progress max="${L.length}" value="${got}" aria-label="${tr('測定の進み', 'Measurement progress')}"></progress>
+        <div class="${m ? 'stage' : ''}" ${m ? 'id="stage" data-state="wait" data-zone="0"' : ''}>${m ? m.top : `<p class="big done">✓ ${tr('全部測れました', 'Everything is measured')}</p>`}
+        <div class="cols">${Object.keys(LAYERS).map(k => `<div class="col">${head(k)}${m ? `<div class="meter">${m[k]}</div>` : ''}${vmap(k, cur)}${LAYERS[k].legend()}</div>`).join('')}</div>
+        ${m ? `<p class="sub">${m.help}${tr('マスを押すと、そこを測ります。', 'Press a cell to measure that note.')}</p>` : ''}</div>
         ${detail()}
-        <div class="row bar">${moveButtons()}<span class="sub">${got} / ${L.length} か所</span><button data-step="2" class="${cur ? '' : 'primary'}" ${ready() ? '' : 'disabled'}>ネックの調整へ</button></div>
-        ${cur ? manual() : ''}<p><button data-do="clear">この楽器の測定をすべて消す</button></p></section>${report()}`;
+        <div class="row bar">${moveButtons()}<span class="sub">${got} / ${L.length} ${tr('か所', 'notes')}</span><button data-step="2" class="${cur ? '' : 'primary'}" ${ready() ? '' : 'disabled'}>${tr('ネックの調整へ', 'Go to neck')}</button></div>
+        ${cur ? manual() : ''}<p><button data-do="clear">${tr('この楽器の測定をすべて消す', 'Delete all measurements of this instrument')}</button></p></section>${report()}`;
     },
     DO: {
-      clear: () => { if (confirm('この楽器の測定をすべて消します。元に戻せません。')) { Object.assign(S, C.blank(midi().length), { prev: null }); rewind(); } },
+      clear: () => { if (confirm(tr('この楽器の測定をすべて消します。元に戻せません。', 'Delete all measurements of this instrument? This can’t be undone.'))) { Object.assign(S, C.blank(midi().length), { prev: null }); rewind(); } },
     },
     click(d) {
       const at = k => d[k].split(',').map(Number);

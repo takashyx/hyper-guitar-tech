@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HyperGuitarTech</title>
@@ -31,7 +31,7 @@ input[type=number] { width: 6.2em; padding: 6px 8px; } input[type=range] { paddi
 .row label { display: flex; flex-wrap: wrap; max-width: 100%; gap: 6px; align-items: center; }
 .beta { display: inline-block; font-size: .68rem; font-weight: 500; line-height: 1.5; border: 1px solid; border-radius: 99px; padding: 0 .55em; margin-left: .4em; vertical-align: .1em; white-space: nowrap; }
 .tabs { margin-bottom: 10px; } .bar { margin: 12px 0; }
-#tohelp { margin-left: auto; }
+#tohelp { margin-left: auto; } #dev { max-width: 200px; }
 #micmsg:empty, #note:empty { display: none; } #micmsg { color: var(--warn); }
 #level { width: 110px; height: 10px; border-radius: 5px; background: var(--mid); overflow: hidden; } #level i { display: block; height: 100%; width: calc(var(--lv) * 100%); background: var(--good); }
 
@@ -113,7 +113,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
 @keyframes beat { 50% { opacity: .45; } }
 @keyframes pop { 0% { transform: scale(1.7); box-shadow: 0 0 0 4px var(--good); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .cell, .ring b { animation: none !important; } }
-@media (max-width: 600px) { :root { --neck: clamp(120px, 22vh, 200px); } .stage { padding: 10px 12px; } .status { gap: 16px; min-height: 72px; } .ring { width: 54px; }
+@media (max-width: 600px) { h1 { order: -2; } #tohelp, #lang { order: -1; } :root { --neck: clamp(120px, 22vh, 200px); } .stage { padding: 10px 12px; } .status { gap: 16px; min-height: 72px; } .ring { width: 54px; }
   .lab, .lab .stage { padding: 8px; } .cols { gap: 8px; } .split { grid-template-columns: minmax(0, 1fr); } .vmap { border-spacing: 1px; } .vmap .cell { height: 26px; border-radius: 2px; } .legend { font-size: .68rem; gap: 4px; } .legend i { width: 100%; } .col h3 button { font-size: .85rem; padding: 4px 0; } .sum { font-size: .8rem; }
   .stack th { display: none; } .stack tr { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); padding: 8px 0; } .stack td { border: 0; padding: 3px 14px 3px 0; white-space: normal; } .list.stack .wide { min-width: 100%; }
   .stack td[data-l]::before { content: attr(data-l) ' '; color: var(--ink2); font-size: .85rem; } }
@@ -122,29 +122,31 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
 <header>
   <div class="row">
     <h1>HyperGuitarTech</h1>
-    <select id="inst" aria-label="楽器を切り替える"></select>
-    <button data-do="export" title="登録した全部の楽器を、1つのファイルに書き出します">保存</button>
-    <button data-do="import" title="保存したファイルの楽器を追加します。今ある楽器は消えません">読み込み</button>
+    <select id="inst"></select>
+    <button id="save" data-do="export">Save</button>
+    <button id="load" data-do="import">Load</button>
     <input type="file" id="file" accept=".json,application/json" hidden>
-    <button id="mic" class="primary">マイクを開始</button>
-    <select id="dev" aria-label="入力デバイス" hidden></select>
-    <div id="level" aria-hidden="true" title="入力の大きさ" hidden><i></i></div>
-    <a id="tohelp" href="#help">使い方</a>
+    <button id="mic" class="primary">Start microphone</button>
+    <select id="dev" hidden></select>
+    <div id="level" aria-hidden="true" hidden><i></i></div>
+    <a id="tohelp" href="#help">How to use</a>
+    <button id="lang" data-do="lang">日本語</button>
   </div>
   <p id="micmsg" role="alert"></p>
   <p id="note" role="status"></p>
 </header>
-<div id="top"><canvas id="neck" role="img" aria-label="ネックの3D表示。下の表と同じ内容です" title="ドラッグで回転、ダブルクリックで元の向き"></canvas><p id="cap"></p></div>
-<nav class="row" id="nav" aria-label="手順"></nav>
+<div id="top"><canvas id="neck" role="img"></canvas><p id="cap"></p></div>
+<nav class="row" id="nav"></nav>
 <main id="main"></main>
 
 <main id="help" hidden>
+<div lang="ja">
   <section><h2>使い方</h2>
     <p>1音ずつ弾くと、オクターブのズレ・サステイン・ビビリ<span class="beta">ベータ</span>を同時に測ります。結果を見ながら、ネック → ナット → オクターブ → 弦高 → 仕上げのチューニングの順に進めます。</p>
     <p><a href="#help-start">準備</a>・<a href="#help-view">画面の見方</a>・<a href="#help-neck">ネックの反り</a>・<a href="#help-nut">ナット</a>・<a href="#help-octave">オクターブ</a>・<a href="#help-bf">Buzz Feiten</a>・<a href="#help-height">弦高</a>・<a href="#help-buzz">ビビリ</a>・<a href="#help-dead">デッドポイントと共振</a>・<a href="#help-trouble">困ったとき</a></p>
   </section>
 
-  <section id="help-start"><h2>準備</h2>
+  <section data-at="help-start"><h2>準備</h2>
     <ol>
       <li>弦を張り替えたら、30分ほど弾くか一晩置いて落ち着かせます。</li>
       <li>オーディオインターフェースにつなぐのがいちばん確実です。内蔵マイクでも測れますが、ベースの低い弦は拾いにくいことがあります。</li>
@@ -153,7 +155,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     </ol>
   </section>
 
-  <section id="help-view"><h2>画面の見方</h2>
+  <section data-at="help-view"><h2>画面の見方</h2>
     <div class="scroll"><table class="list"><tr><th>表示</th><th>意味</th></tr>
       <tr><td>枠が灰色</td><td>音を待っています</td></tr>
       <tr><td>枠が青、輪が埋まっていく</td><td>聞き取り中。輪が一周すると記録します</td></tr>
@@ -168,7 +170,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     <p>画面の左がナット、右がブリッジ、奥が1弦です。鳴っている弦が揺れ、次に押さえる場所に輪が出ます。横にドラッグすると回り、ダブルクリックで戻ります。サドルの動きは、見やすいように約10倍に誇張しています。</p>
   </section>
 
-  <section id="help-neck"><h2>ネックの反り</h2>
+  <section data-at="help-neck"><h2>ネックの反り</h2>
     <p>チューニングした状態で 1F と最終フレットを同時に押さえ、8F の頂点と弦の隙間を測ります。目安の初期値は Fender の出荷時の値（ギター 0.25 mm、ベース 0.3 mm）です。弾き方に合わせて変えてください。</p>
     <ul>
       <li>隙間が大きすぎるときは、ロッドを締めて反りを減らします。小さすぎるときは、緩めて反りを増やします。</li>
@@ -178,7 +180,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     <p class="sub">出典: Fender <a href="https://www.fender.com/articles/maintenance/how-to-measure-neck-relief-on-guitar-or-bass">反りの測り方</a>・<a href="https://support.fender.com/en-us/knowledgebase/article/KA-02007">出荷時の値</a>、Sweetwater <a href="https://www.sweetwater.com/insync/truss-rod-adjustments/">トラスロッドの調整</a></p>
   </section>
 
-  <section id="help-nut"><h2>ナットの溝の高さ</h2>
+  <section data-at="help-nut"><h2>ナットの溝の高さ</h2>
     <p>溝が高いと、ローフレットを押さえたときに弦が余計に引っ張られ、1〜3F の音だけが高くなります。低すぎると、開放弦だけが 1F に当たってビビります。どちらもサドルでは直らないので、オクターブより先に決めます。</p>
     <h3>測り方</h3>
     <ol>
@@ -197,7 +199,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     <p class="sub">出典: ベースの目安 <a href="https://www.premierguitar.com/articles/DIY_How_to_Set_Up_a_Bass_Guitar?page=2">Premier Guitar</a>、ギターの目安と直し方 <a href="https://nashville.mi.edu/adjusting-the-nut-slots">Musicians Institute Nashville</a></p>
   </section>
 
-  <section id="help-octave"><h2>オクターブ</h2>
+  <section data-at="help-octave"><h2>オクターブ</h2>
     <ul>
       <li><b>押さえた音が高すぎる</b>ときは、サドルをブリッジ側（ネックから遠い側）へ動かします。</li>
       <li><b>押さえた音が低すぎる</b>ときは、サドルをネック側へ動かします。</li>
@@ -208,7 +210,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     <p>ネックや弦高を変えると、押さえたときの音程も変わります。そのため、変えた弦は「確かめる」から始まります。弦高を決めたあとにも、もう一度確かめてください。</p>
   </section>
 
-  <section id="help-bf"><h2>Buzz Feiten</h2>
+  <section data-at="help-bf"><h2>Buzz Feiten</h2>
     <p>専用ナット（シェルフナット）に加工した楽器のための調整です。設定で「Buzz Feiten」を選ぶと、下の値が入ります。どの値も設定で変えられます。</p>
     <h3>ベースの手順</h3>
     <ol>
@@ -235,12 +237,12 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     </ul>
   </section>
 
-  <section id="help-height"><h2>弦高</h2>
+  <section data-at="help-height"><h2>弦高</h2>
     <p>1F を押さえ（またはカポ）、17F の頂点と弦の隙間を測ります。目安の初期値は Fender の出荷時の値で、ギターが 1.6 mm、ベースが高音側 2.0 mm・低音側 2.4 mm です。</p>
     <p>ビビる弦が目安より低ければ目安まで、目安どおりなら 0.2 mm ずつ上げ、消えた所で止めます。17F で 1 mm 変えるには、サドルを約 1.7 mm 動かします。</p>
   </section>
 
-  <section id="help-buzz"><h2>ビビリ<span class="beta">ベータ</span></h2>
+  <section data-at="help-buzz"><h2>ビビリ<span class="beta">ベータ</span></h2>
     <p><b>ビビリの判定はベータ版です。</b>参考として使い、ロッドを回す、溝を削るといった作業は、反りやすき間の実測値と耳で確かめてから決めてください。</p>
     <h3>判定のしかた</h3>
     <p>弦がフレットに当たると、弾いた直後に 4 kHz より上の高い音が増えます。その割合を1音ごとに測ります。弦や場所によるふだんの違いは、全部の測定から傾向を推定して取り除きます。傾向から 6 dB 以上はみ出した所を「弱い」、12 dB 以上を「強い」とします。</p>
@@ -261,7 +263,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     <p class="sub">出典: <a href="https://frets.com/FretsPages/Luthier/Technique/Setup/BuzzDiagnosis/startbuzz.html">frets.com</a>・<a href="https://www.fender.com/articles/maintenance/buzz-off-how-to-deal-with-fret-buzz">Fender</a>・<a href="https://blog.taylorguitars.com/how-to-fix-fret-buzz">Taylor</a>・シミュレーションの方法 <a href="https://www.dafx14.fau.de/papers/dafx14_stefan_bilbao_numerical_simulation_of_s.pdf">Bilbao &amp; Torin</a></p>
   </section>
 
-  <section id="help-dead"><h2>デッドポイントと共振</h2>
+  <section data-at="help-dead"><h2>デッドポイントと共振</h2>
     <p>まわりのフレットより音が早く消える場所です。その音の高さでネックが共振しやすく、弦の振動がネックに吸い取られることで起こります。</p>
     <h3>測り方</h3>
     <ul>
@@ -292,7 +294,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     </ul>
   </section>
 
-  <section id="help-trouble"><h2>困ったとき</h2>
+  <section data-at="help-trouble"><h2>困ったとき</h2>
     <ul>
       <li><b>マイクが使えない:</b> スマホでは https のページでしか使えません。パソコンの Chrome では、ファイルを直接開いても使えます。</li>
       <li><b>「音がはっきりしません」が続く:</b> ほかの弦を手で止め、歪みや空間系のエフェクトを切ってください。</li>
@@ -301,6 +303,171 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
       <li><b>測定が消えた:</b> 閲覧データを消すと一緒に消えます。Safari は、しばらく開かないだけで消すことがあります。画面上部の「保存」でファイルに残しておくと、「読み込み」で戻せます。</li>
     </ul>
   </section>
+</div>
+<div lang="en">
+  <section><h2>How to use</h2>
+    <p>Play one note at a time, and the app measures intonation, sustain and buzz<span class="beta">Beta</span> all at once. Then work through the results in order: neck → nut → intonation → action → final tuning.</p>
+    <p><a href="#help-start">Getting ready</a> · <a href="#help-view">Reading the screen</a> · <a href="#help-neck">Neck relief</a> · <a href="#help-nut">Nut</a> · <a href="#help-octave">Intonation</a> · <a href="#help-bf">Buzz Feiten</a> · <a href="#help-height">Action</a> · <a href="#help-buzz">Buzz</a> · <a href="#help-dead">Dead spots and resonance</a> · <a href="#help-trouble">Troubleshooting</a></p>
+  </section>
+
+  <section data-at="help-start"><h2>Getting ready</h2>
+    <ol>
+      <li>After changing strings, play for about 30 minutes or leave them overnight to settle.</li>
+      <li>An audio interface gives the most reliable results. A built-in microphone works too, but it may struggle with the low strings of a bass.</li>
+      <li>Turn the tone knob all the way up. Switch off distortion, compression, reverb, delay and other effects.</li>
+      <li>Give each instrument a name. Settings and measurements are saved per instrument.</li>
+    </ol>
+  </section>
+
+  <section data-at="help-view"><h2>Reading the screen</h2>
+    <div class="scroll"><table class="list"><tr><th>What you see</th><th>What it means</th></tr>
+      <tr><td>Gray frame</td><td>Waiting for a note</td></tr>
+      <tr><td>Blue frame, ring filling up</td><td>Listening. The note is recorded when the ring is full</td></tr>
+      <tr><td>Green frame</td><td>Recorded</td></tr>
+      <tr><td>Orange frame</td><td>Wrong note, too quiet or too short. The text tells you which</td></tr>
+      <tr><td>Red in a map</td><td>Dead spots and buzz. Pale red means mild</td></tr></table></div>
+    <h3>The three maps</h3>
+    <p>Frets run from top to bottom, with the low strings on the left. Press a cell to measure it again. Press a column heading to choose what the 3D view shows. Suspicious notes come up a second time automatically, to rule out a badly played note.</p>
+    <h3>Needle and strobe</h3>
+    <p>The needle covers ±50 cents, with a wider scale near the center. The stripes below it are a strobe: they drift left when you’re flat, right when you’re sharp, and stop when you’re in tune. Lower rows are more sensitive, which helps with the last fine adjustment.</p>
+    <h3>3D neck</h3>
+    <p>The nut is on the left, the bridge is on the right, and string 1 is at the back. The ringing string vibrates, and a ring marks where to fret next. Drag sideways to rotate it, and double-click to reset. Saddle movement is exaggerated about 10 times to make it visible.</p>
+  </section>
+
+  <section data-at="help-neck"><h2>Neck relief</h2>
+    <p>With the instrument tuned to pitch, hold down fret 1 and the last fret at the same time, and measure the gap between the top of fret 8 and the string. The default targets are Fender’s factory specs (0.25 mm for guitar, 0.3 mm for bass). Change them to suit your playing.</p>
+    <ul>
+      <li>If the gap is too big, tighten the truss rod to reduce the relief. If it’s too small, loosen the rod to add relief.</li>
+      <li>Never turn more than 1/4 turn at a time. If it feels stiff, don’t force it; ask a repair shop.</li>
+      <li>After turning, retune and measure the relief again.</li>
+    </ul>
+    <p class="sub">Sources: Fender, <a href="https://www.fender.com/articles/maintenance/how-to-measure-neck-relief-on-guitar-or-bass">measuring relief</a> and <a href="https://support.fender.com/en-us/knowledgebase/article/KA-02007">factory specs</a>; Sweetwater, <a href="https://www.sweetwater.com/insync/truss-rod-adjustments/">truss rod adjustment</a></p>
+  </section>
+
+  <section data-at="help-nut"><h2>Nut slot height</h2>
+    <p>If a slot is too high, fretting the low frets stretches the string more than it should, and only frets 1–3 go sharp. If it’s too low, the open string hits fret 1 and buzzes. The saddle can’t fix either one, so set the nut before the intonation.</p>
+    <h3>How to measure</h3>
+    <ol>
+      <li>Tune up, and set the neck relief first.</li>
+      <li>Press between frets 2 and 3 so the string touches fret 2. Measured this way, relief and action have almost no effect.</li>
+      <li>Measure the gap between the top of fret 1 and the string, without pushing the string up.</li>
+    </ol>
+    <p>The default targets are 0.2 mm for bass, about one business card, and 0.15 mm for guitar. The guitar value is converted from an open-string guideline (0.46–0.5 mm) to this way of measuring. Some people go lower, so adjust it to taste.</p>
+    <h3>How to fix it</h3>
+    <ul>
+      <li>Too high: file the slot with a nut file that matches the string gauge. To reduce the gap by 0.1 mm, lower the slot by about 0.2 mm. Go 0.05 mm at a time and check after each pass.</li>
+      <li>Too low: fill the slot and recut it, or replace the nut.</li>
+      <li>If your nut is height-adjustable, use its screws instead of filing.</li>
+      <li>You can’t undo a slot that’s filed too deep. Without proper nut files, a repair shop is the safe choice.</li>
+    </ul>
+    <p class="sub">Sources: bass target, <a href="https://www.premierguitar.com/articles/DIY_How_to_Set_Up_a_Bass_Guitar?page=2">Premier Guitar</a>; guitar target and fixes, <a href="https://nashville.mi.edu/adjusting-the-nut-slots">Musicians Institute Nashville</a></p>
+  </section>
+
+  <section data-at="help-octave"><h2>Intonation</h2>
+    <ul>
+      <li>If the <b>fretted note is sharp</b>, move the saddle toward the bridge end, away from the neck.</li>
+      <li>If the <b>fretted note is flat</b>, move the saddle toward the neck.</li>
+      <li>Moving the saddle also changes the open string, so retune it every time before you check.</li>
+    </ul>
+    <p>Moving a saddle has more effect the higher the fret, so you can’t get every fret to 0 at once. Choose the area you use most, and the app calculates the position with the smallest error there.</p>
+    <p>If only frets 1–3 stay sharp, the cause is usually the <a href="#help-nut">nut slot height</a>, not the saddle.</p>
+    <p>Changing the neck or the action also changes the fretted pitch. That’s why strings you’ve changed start with a check. Check once more after you’ve set the action.</p>
+  </section>
+
+  <section data-at="help-bf"><h2>Buzz Feiten</h2>
+    <p>This is for instruments fitted with the dedicated (shelf) nut. Choosing “Buzz Feiten” in Settings fills in the values below. You can change any of them there.</p>
+    <h3>Bass procedure</h3>
+    <ol>
+      <li>After changing strings, play for about 30 minutes or leave them overnight. Set the neck and the action first.</li>
+      <li>Tune every open string exactly (no offset).</li>
+      <li>Move the saddles until the fretted notes are off by the amounts below.</li>
+    </ol>
+    <div class="scroll"><table class="list"><tr><th>String</th><th>Fret at</th><th>Target</th><th>Note to store in your tuner</th></tr>
+      <tr><td>G / D (and C on a 6-string bass)</td><td>Fret 12</td><td>1 cent flat</td><td>G3: −1.0 / D3: −1.0 (for C, C4: −1.0)</td></tr>
+      <tr><td>A</td><td>Fret 12</td><td>1 cent sharp</td><td>A2: +1.0</td></tr>
+      <tr><td>E</td><td>Fret 7 (the note B)</td><td>1 cent sharp</td><td>B1: +1.0</td></tr>
+      <tr><td>Low B</td><td>Fret 7 (the note F♯)</td><td>1 cent sharp</td><td>F♯1: +1.0</td></tr></table></div>
+    <p>In this app, “Reference fret only” follows this procedure exactly, and it’s the default when you choose Buzz Feiten. With any other area, the frets that have no official value aim for a smooth curve through the open string and the reference fret. Filling the gaps that way is this app’s own approach.</p>
+    <h3>Checking with a tuner such as the ST-300 mini</h3>
+    <p>If you store the five notes above in the “o” positions of a custom tuning such as CST1, you only need to adjust until the display stops on the fretted note. Tune the open strings with the factory BASS preset. This way of storing the notes is our suggestion based on the procedure, not an official setting.</p>
+    <h3>Guitar values (cents)</h3>
+    <div class="scroll"><table class="list"><tr><th></th><th>1 (E)</th><th>2 (B)</th><th>3 (G)</th><th>4 (D)</th><th>5 (A)</th><th>6 (E)</th></tr>
+      <tr><td>Open</td><td>0</td><td>+1</td><td>−2</td><td>−2</td><td>−2</td><td>−2</td></tr>
+      <tr><td>Fret 12</td><td>0</td><td>0</td><td>+1</td><td>+1</td><td>0</td><td>0</td></tr></table></div>
+    <h3>Sources</h3>
+    <ul>
+      <li>Guitar and bass values: the tables in patent <a href="https://patents.google.com/patent/US5955689A/en">US5955689</a> (the guitar values are for electric).</li>
+      <li>Bass procedure, and the C value for 6-string bass: instructions that Mike Tobias of MTD emailed to an owner, who reposted them on TalkBass. For the strings the patent covers, the values match the patent. The official site’s product page, and what we could find by searching, don’t include a procedure.</li>
+    </ul>
+  </section>
+
+  <section data-at="help-height"><h2>Action</h2>
+    <p>Hold down fret 1 (or use a capo) and measure the gap between the top of fret 17 and the string. The default targets are Fender’s factory specs: 1.6 mm for guitar, and for bass 2.0 mm on the high side and 2.4 mm on the low side.</p>
+    <p>If a buzzing string is below target, raise it to the target. If it’s already there, raise it 0.2 mm at a time and stop where the buzz goes away. A 1 mm change at fret 17 takes about 1.7 mm at the saddle.</p>
+  </section>
+
+  <section data-at="help-buzz"><h2>Buzz<span class="beta">Beta</span></h2>
+    <p><b>Buzz detection is in beta.</b> Treat it as a hint. Before you turn a truss rod or file a slot, confirm with the relief or gap you measured, and with your ears.</p>
+    <h3>How it’s judged</h3>
+    <p>When a string hits a fret, the sound above 4 kHz gets stronger right after the attack. The app measures that share for every note. It estimates the normal differences between strings and positions from all your measurements and removes them. Notes 6 dB or more above that trend count as weak buzz, and 12 dB or more as strong.</p>
+    <p><b>These thresholds are this app’s own, set with a simulation of strings colliding with frets. On a real instrument, they may not match what you hear.</b> When that happens, correct it with “I heard buzz” or “No buzz here”. Your ears take priority.</p>
+    <h3>What it’s bad at</h3>
+    <ul>
+      <li>It can miss buzz where the string only grazes a fret.</li>
+      <li>If the whole instrument buzzes, it takes that as normal and reports too little.</li>
+      <li>It can’t judge with the tone rolled off. Pick noise and metallic slapping can also look like extra buzz.</li>
+    </ul>
+    <h3>What the pattern tells you</h3>
+    <div class="scroll"><table class="list"><tr><th>Where it buzzes</th><th>What to suspect</th></tr>
+      <tr><td>Only the low frets (1–5)</td><td>Too little relief</td></tr>
+      <tr><td>Only the high frets (12 and up)</td><td>Too much relief, or action too low up there</td></tr>
+      <tr><td>Everywhere</td><td>Low action</td></tr>
+      <tr><td>Only just before one spot, then it stops abruptly</td><td>That fret is high, or the ones before it are low</td></tr>
+      <tr><td>Only the open string, and it stops when you hold fret 1</td><td>Nut slot too low</td></tr></table></div>
+    <p class="sub">Sources: <a href="https://frets.com/FretsPages/Luthier/Technique/Setup/BuzzDiagnosis/startbuzz.html">frets.com</a>, <a href="https://www.fender.com/articles/maintenance/buzz-off-how-to-deal-with-fret-buzz">Fender</a>, <a href="https://blog.taylorguitars.com/how-to-fix-fret-buzz">Taylor</a>; simulation method, <a href="https://www.dafx14.fau.de/papers/dafx14_stefan_bilbao_numerical_simulation_of_s.pdf">Bilbao &amp; Torin</a></p>
+  </section>
+
+  <section data-at="help-dead"><h2>Dead spots and resonance</h2>
+    <p>A dead spot is a place where notes die out sooner than on the frets around it. The neck resonates easily at that pitch and soaks up the string’s vibration.</p>
+    <h3>How it’s measured</h3>
+    <ul>
+      <li>Sustain is the number of seconds until the level drops by 30 dB. It’s measured on the full pickup output, the same definition used in Fleischer’s research. You don’t have to wait that long: the app calculates it from about 2 seconds of decay.</li>
+      <li>Even on one string, higher frets normally ring for less time. The app estimates that trend for each string and picks out only the notes that fall short of it. At 60% of the expected time or less, it’s a dead spot; at 75% or less, it’s weak. These thresholds are this app’s own.</li>
+    </ul>
+    <h3>Correcting for how hard you play</h3>
+    <p>The app uses the rate of decay, not the volume, so playing hard or softly makes little difference. To remove what’s left, it uses all the measurements to separate the string and fret trend, how hard you played, and what’s specific to that one spot. Suspicious notes are measured a second time automatically to rule out a badly played note.</p>
+    <h3>Estimating the resonant frequency</h3>
+    <p>The closer a note is to a resonance, the shorter it rings. The app fits the shape of a resonance peak to the extra loss around a dead spot and reports the center as the resonant frequency. The more strings that die out at the same pitch, the more reliable the value. If only one spot is affected, treat it as a rough guide.</p>
+    <ul>
+      <li>“±” is the range of the estimate, and Q is the sharpness of the resonance. The higher the Q, the narrower the range it affects.</li>
+      <li>Sound alone can’t tell whether it’s the neck or the body that resonates.</li>
+      <li>It also changes with how you hold the instrument, where your hands are, and whether you use a strap.</li>
+    </ul>
+    <h3>What you can do</h3>
+    <ul>
+      <li>Clip a weight (such as a Fatfinger) to the headstock to change the pitch at which the neck resonates. A dead spot usually moves instead of disappearing. Aim to push it somewhere you won’t notice, and measure again as you try different weights and positions.</li>
+      <li>After adding a weight, also measure the frets on either side again. You can see how far the estimated frequency dropped. To keep your original measurements, add it as another instrument.</li>
+      <li>You can also avoid it by playing the same note on another string.</li>
+      <li>If just one spot is suddenly short and also buzzes, suspect a loose or worn fret.</li>
+    </ul>
+    <h3>Sources</h3>
+    <ul>
+      <li>Helmut Fleischer (137th ASA meeting): <a href="https://acoustics.org/pressroom/httpdocs/137th/fleischer.html">what causes dead spots and how sustain is measured</a></li>
+      <li>No Treble: <a href="https://www.notreble.com/buzz/2015/08/26/dealing-with-dead-spots-on-the-fretboard/">changing the headstock weight moves dead spots</a></li>
+      <li>Paté et al.: <a href="https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A8_Pate_PredictingDecayTime.pdf">predicting string decay times from resonance measurements</a></li>
+    </ul>
+  </section>
+
+  <section data-at="help-trouble"><h2>Troubleshooting</h2>
+    <ul>
+      <li><b>The microphone doesn’t work:</b> on a phone, it only works on https pages. In Chrome on a computer, it also works when you open the file directly.</li>
+      <li><b>“The sound isn’t clear” keeps appearing:</b> mute the other strings with your hand, and switch off distortion, reverb and delay.</li>
+      <li><b>“The note stopped partway”:</b> let it ring for about 2 seconds without touching the string.</li>
+      <li><b>“Almost no high frequencies are coming in”:</b> turn the tone all the way up, and if you’re using a microphone, move it closer to the instrument. Plugging in directly is more reliable.</li>
+      <li><b>Your measurements are gone:</b> clearing your browsing data erases them too. Safari may drop them if you don’t visit for a while. Keep a file with “Save” at the top, and “Load” will bring it back.</li>
+    </ul>
+  </section>
+</div>
 </main>
 
 <script src="core.js"></script>

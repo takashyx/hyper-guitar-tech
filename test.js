@@ -233,4 +233,7 @@ assert(C.neckAdvice(null, 0.25, 'bowed').guess);
 assert.deepEqual([C.heightAdvice(null, 2, 0), C.heightAdvice(null, 2, 3), C.heightAdvice(2, 2, 3), C.heightAdvice(1, 2, 3), C.heightAdvice(2, 2, 0)], [null, 0.2, 0.2, 0.6, 0]);
 near(C.heightAdvice(2.5, 2, 0), -0.5, 1e-9, '下げる量');
 
+// ---- 言語 ---- 並んだ順に見て、日本語も英語も無ければ英語
+assert.deepEqual([['ja-JP', 'en'], ['fr', 'ja'], ['en-US', 'ja'], ['fr'], ['jam'], [], [undefined], [undefined, 'JA']].map(C.pickLang), ['ja', 'ja', 'en', 'en', 'en', 'en', 'en', 'ja']);
+
 console.log(`OK（ピッチ検出の最大誤差 ${worst.toFixed(3)} セント）`);
