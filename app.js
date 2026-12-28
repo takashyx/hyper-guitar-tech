@@ -16,7 +16,7 @@ let M;     // 測定からの推定 = { sus: サステイン, buzz: ビビリ, w
 const T = () => STEPS[step];
 const midi = () => C.INSTRUMENTS[S.inst].midi;
 const strings = () => midi().map((_, s) => s);
-const title = r => r.name || C.INSTRUMENTS[r.inst].label;
+const title = r => r.name || 'default';
 function save() {
   try { localStorage[KEY] = JSON.stringify(DB); } catch { $('note').textContent = '⚠ このブラウザに保存できませんでした。上の「保存」でファイルに残してください。'; }
 }
@@ -102,7 +102,7 @@ const RANGE = { quick: '主なフレットだけ', std: '標準（0〜12F と、
 const settings = () => `<section><h2>楽器</h2>
     <p class="sub">設定と測定結果は、楽器ごとにこのブラウザへ自動で保存されます。閲覧データを消すと一緒に消え、Safari は、しばらく開かないだけで消すこともあります。残しておきたいときや、別の端末へ移すときは、画面上部の「保存」でファイルに書き出し、「読み込み」で戻してください。</p>
     <div class="row">
-      <label>名前 <input type="text" data-set="name" maxlength="40" value="${esc(S.name)}" placeholder="例: 白いジャズベ 45-105"></label>
+      <label>名前 <input type="text" data-set="name" maxlength="40" value="${esc(S.name)}" placeholder="default"></label>
       <label>種類 <select data-set="inst" ${measuredAny() ? 'disabled title="測定した楽器の種類は変えられません"' : ''}>${Object.entries(C.INSTRUMENTS).map(([k, v]) => `<option value="${k}" ${k === S.inst ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
       <button data-do="add">別の楽器を追加</button><button data-do="remove">この楽器を削除</button>
     </div>
@@ -139,6 +139,7 @@ function draw() {
   document.title = `${helping() ? '使い方' : T().title} – HyperGuitarTech`;
   $('nav').hidden = $('main').hidden = helping(); $('help').hidden = !helping();
   $('tohelp').textContent = helping() ? '← 調整に戻る' : '使い方'; $('tohelp').href = helping() ? '#' : '#help';
+  $('inst').hidden = DB.list.length === 1 && JSON.stringify(S) === JSON.stringify(C.instrument(S.inst)); // まだ何も登録していないうちは、切り替える相手がない
   $('inst').replaceChildren(...DB.list.map((r, i) => new Option(`${i + 1}. ${title(r)}`, i, false, i === DB.i)));
   const f = document.activeElement, key = Object.entries(f?.dataset ?? {}).map(([k, v]) => `[data-${k}="${v}"]`).join('');
   manualOpen = document.querySelector('details')?.open ?? manualOpen;
