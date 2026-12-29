@@ -17,7 +17,7 @@ const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`; // 英語の単数�
 // ---- 状態（登録した楽器ごとに、設定と測定結果を自動保存） ----
 let DB, S; // DB = { i: 選択中, list: [楽器, …] }、S = 選択中の楽器
 let step = 0, cur, act, manualOpen = false, flash = null;
-let M;     // 測定からの推定 = { sus: サステイン, buzz: ビビリ, why: ビビリの原因 }
+let M;     // 測定からの推定 = { sus: サステイン（parts は倍音ごと）, buzz: ビビリ, why: ビビリの原因 }
 const T = () => STEPS[step];
 const midi = () => C.INSTRUMENTS[S.inst].midi;
 const strings = () => midi().map((_, s) => s);
@@ -37,7 +37,7 @@ function use(i) {
   if (step > 1 && !ready()) step = 0;
 }
 const rewind = () => { act = 0; flash = null; for (const t of STEPS) t.reset?.(); advance(); };
-function think() { const buzz = C.buzzModel(S.buzz, S.ear, midi()); M = { sus: C.sustainModel(S.sus), buzz, why: C.diagnose(buzz.cells) }; }
+function think() { const buzz = C.buzzModel(S.buzz, S.ear, midi()); M = { sus: { ...C.sustainModel(S.sus), parts: C.partialModels(S.sus) }, buzz, why: C.diagnose(buzz.cells) }; }
 
 // ---- 測る場所 ----
 const spec = s => S.temper === 'bf' ? S.bf[s] : [0, 0, 12]; // [開放, 押弦, 規定のフレット]

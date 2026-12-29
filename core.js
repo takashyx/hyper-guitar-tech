@@ -32,7 +32,8 @@
   // 楽器1本分の保存データ（設定 + 測定結果）
   // rel[弦][フレット] = 開放弦から見たセント誤差（平均律基準、サドルは測定開始時の位置）
   // pos = サドルの現在位置（測定開始時から何 mm ネックから遠いか）、recheck = ネックや弦高を動かしたので測り直す弦
-  // sus[弦][フレット] = [[サステイン秒, 弾いた強さ dB, 不確かさ log2], …]（1回弾くごとに1つ。[] は測れなかった）
+  // sus[弦][フレット] = [[サステイン秒, 弾いた強さ dB, 不確かさ log2, 基音・2倍音・3倍音それぞれのサステイン秒（読めなければ null）], …]
+  //   （1回弾くごとに1つ。[] は測れなかった。倍音ごとの秒数は、前の版で測ったものには無い）
   // buzz[弦][フレット] = [[高い成分の割合 dB, 弾いた強さ dB], …]、ear = 耳で付けたビビリの印
   const blank = n => {
     const each = v => Array.from({ length: n }, () => Array.isArray(v) ? [...v] : v);
@@ -69,7 +70,7 @@
       rel: each('rel', v => Array.isArray(v) ? [0, ...Array.from(v.slice(1, 28), c => num(c, -300, 300, null))] : [0]),
       open: each('open', v => num(v, -100, 100, null)), over: each('over', v => num(v, -6, 6, null)),
       pos: each('pos', v => num(v, -50, 50, 0)), recheck: each('recheck', v => v === true), tuned: each('tuned', v => v === true),
-      sus: each('sus', takes(3, k => num(k[0], 0.02, 60) && num(k[1], -200, 100, null) != null && num(k[2], 0, 9, null) != null)),
+      sus: each('sus', takes(6, k => num(k[0], 0.02, 60) && num(k[1], -200, 100, null) != null && num(k[2], 0, 9, null) != null && (k.length === 3 || [3, 4, 5].every(i => k[i] === null || num(k[i], 0.02, 60))))),
       buzz: each('buzz', takes(2, k => (k[0] === null || num(k[0], -200, 0, null) != null) && num(k[1], -200, 100, null) != null)),
       ear: each('ear', cells(v => typeof v === 'boolean' ? v : null)),
     };
@@ -206,7 +207,7 @@
   // ---- サステイン ----
   const median = v => { const c = [...v].sort((p, q) => p - q); return c.length % 2 ? c[c.length >> 1] : (c[c.length / 2 - 1] + c[c.length / 2]) / 2; };
 
-  // 1〜3倍音の合計音量 db と、倍音の谷間から見た雑音 noise（どちらも dB）。ms は見ている長さ
+  // 1〜3倍音の合計音量 db、それぞれの音量 h、倍音の谷間から見た雑音 noise（どれも dB）。ms は見ている長さ
   function level(buf, sr, f) {
     const n = Math.min(buf.length, Math.max(4096, Math.ceil(8 * sr / f))), from = buf.length - n;
     const power = h => {
@@ -215,8 +216,8 @@
       for (let i = 0; i < n; i++) { const x = buf[from + i] * (1 - Math.cos(2 * Math.PI * i / n)); re += x * Math.cos(w * i); im += x * Math.sin(w * i); }
       return (re * re + im * im) / (n * n) + 1e-20;
     };
-    const dB = p => 10 * Math.log10(p);
-    return { db: dB(power(1) + power(2) + power(3)), noise: dB(3 * Math.max(power(1.5), power(2.5))), ms: n / sr * 1000 };
+    const dB = p => 10 * Math.log10(p), h = [1, 2, 3].map(power);
+    return { db: dB(h[0] + h[1] + h[2]), h: h.map(dB), noise: dB(3 * Math.max(power(1.5), power(2.5))), ms: n / sr * 1000 };
   }
 
   // 減衰の傾きからサステイン（30 dB 下がるまでの秒数）を出す。
@@ -228,6 +229,14 @@
     const mt = pts.reduce((a, p) => a + p.t, 0) / pts.length / 1000;
     const err = Math.sqrt(at.reduce((a, v) => a + (v - l) ** 2, 0) / (pts.length - 2) / pts.reduce((a, p) => a + (p.t / 1000 - mt) ** 2, 0));
     return { t: 30 / -k, l, e: err / -k / Math.LN2 };
+  }
+
+  // 倍音1本だけのサステイン秒。雑音に埋もれる手前までで読む。短すぎる・乱れているときは null
+  function partial(pts, k, t0) {
+    const end = pts.findIndex(p => p.h[k] == null), v = (end < 0 ? pts : pts.slice(0, end)).map(p => ({ t: p.t, db: p.h[k] }));
+    if (v.length < 4 || v.at(-1).t - v[0].t < 200) return null;
+    const { t, e } = decayFit(v, t0);
+    return e < 0.3 ? t : null;
   }
 
   // 弾いてから音が減っていく様子を追う。十分に傾きが読めたところで done
@@ -250,11 +259,11 @@
         const rate = last ? (last.db - lv.db) / (t - last.t) * 1000 : 0;
         const usual = pts.length > 2 ? median(pts.slice(1).map((p, i) => (pts[i].db - p.db) / (p.t - pts[i].t) * 1000)) : 40;
         if (rate > Math.max(60, 4 * usual)) return end('cut'); // 手で止めた
-        if (!quiet) pts.push({ t, db: lv.db });
+        if (!quiet) pts.push({ t, db: lv.db, h: lv.h.map(v => v - lv.noise + 4.8 < floor ? null : v) }); // 4.8 dB: noise は3本分の合計
         const span = pts.length ? pts[pts.length - 1].t - pts[0].t : 0, enough = pts.length >= 4 && span >= 200;
         if (quiet && !enough) return end('weak');
         const est = enough ? decayFit(pts, onset) : null, drop = enough ? pts[0].db - lv.db : 0;
-        if (enough && (quiet || span >= max || drop >= 20 || (span >= 1200 && est.e < 0.06))) { const p = pts; reset(); return { status: 'done', progress: 1, pts: p, est }; }
+        if (enough && (quiet || span >= max || drop >= 20 || (span >= 1200 && est.e < 0.06))) { const p = pts; est.h = [0, 1, 2].map(k => partial(p, k, onset)); reset(); return { status: 'done', progress: 1, pts: p, est }; }
         return { status: 'listen', progress: Math.max(span / max, drop / 20), pts, est };
       },
     };
@@ -374,33 +383,45 @@
     return { total, shape, high, caused, nut: cells.flatMap((r, s) => r[0]?.v >= BUZZ && r[1] && !(r[1].v >= BUZZ) ? [s] : []) };
   }
 
-  // ---- デッドポイントから固有周波数を逆算 ----
-  // 弦の音がネックなどの共振と重なると、そこで余計に早く減る。余計な減りを、共振の山（ローレンツ型）に当てはめて中心を求める。
-  // 山の高さは弦ごとに変えてよい（場所によって共振の揺れ幅が違うため）。戻り値は効きの大きい順の
-  // [{ f: Hz, m: 音の高さ（MIDI 番号、小数）, err: ± セント, q: 鋭さ, cells: 影響を受けた所, same: 同じ音が出る影響の小さい所 }, …]
-  function resonances(cells, midi, a4, weak = 0.75) {
-    const all = cells.flatMap((r, s) => r.map((c, n) => c?.ratio ? { s, n, m: midi[s] + n, ratio: c.ratio, e: 1 / c.ratio - 1 } : null).filter(Boolean));
-    let seeds = all.filter(c => c.ratio <= weak).sort((a, b) => b.e - a.e);
-    const out = [];
-    while (seeds.length) {
-      const top = seeds[0], near = seeds.filter(c => Math.abs(c.m - top.m) <= 2), strs = [...new Set(near.map(c => c.s))];
-      seeds = seeds.filter(c => !near.includes(c));
-      const obs = all.filter(c => strs.includes(c.s) && Math.abs(c.m - top.m) <= 5), fits = [];
+  // 倍音ごとに同じ推定をする。戻り値 [基音, 2倍音, 3倍音] の cells
+  const partialModels = sus => [3, 4, 5].map(i => sustainModel(sus.map(r => r.map(c => c?.filter(k => k[i]).map(k => [k[i], k[1], 0.1])))).cells);
+
+  // ---- 早く消える音から固有周波数を逆算 ----
+  // 弦の倍音のどれかがネックなどの共振と重なると、その倍音だけが余計に早く減る。余計な減りの大きさは、弾いた音の高さではなく
+  // その倍音の周波数で決まる（Paté ほか 2014）。だから 基音・2倍音・3倍音 をそれぞれの周波数に並べ、共振の山（ローレンツ型）に
+  // まとめて当てはめて中心を求める。山の高さは弦と倍音ごとに変えてよい（場所によって共振の揺れ幅が違うため）。
+  // 倍音ごとの記録が無い弦は、全体のサステインを基音の高さに置く（h = 0）。戻り値は効きの大きい順の
+  // [{ f: Hz, m: 音の高さ（MIDI 番号、小数）, err: ± セント, q: 鋭さ（29 が上限）, sure: 確からしいか, cells: [{ s, n, h: 何倍音か, ratio }]（影響を受けた所と、同じ高さで受けなかった所） }, …]
+  function resonances({ cells, parts = [] }, midi, a4, weak = 0.75) {
+    const all = midi.flatMap((open, s) => {
+      const row = (r, h) => (r ?? []).flatMap((c, n) => c?.ratio ? { s, n, h, row: s * 4 + h, m: open + n + 12 * Math.log2(h || 1), ratio: c.ratio, e: 1 / c.ratio - 1 } : []);
+      const split = parts.flatMap((p, i) => row(p[s], i + 1));
+      return split.length ? split : row(cells[s], 0);
+    });
+    const out = [], sd = all.length ? Math.max(0.1, 1.48 * median(all.map(c => Math.abs(c.e)))) : 0; // sd = 測定のばらつき
+    for (;;) {
+      const seeds = all.filter(c => !c.used && c.e >= 1 / weak - 1).sort((a, b) => b.e - a.e), top = seeds[0];
+      if (!top) return out;
+      const near = seeds.filter(c => Math.abs(c.m - top.m) <= 2), rows = [...new Set(near.map(c => c.row))];
+      const obs = all.filter(c => rows.includes(c.row) && Math.abs(c.m - top.m) <= 5), fits = [];
       for (let m = top.m - 2; m <= top.m + 2.001; m += 0.05) for (const w of [0.3, 0.45, 0.7, 1, 1.5, 2.2]) { // w = 山の半値半幅（半音）
-        let sse = 0;
-        for (const s of strs) {
-          let a = 0, b = 1e-9; const o = obs.filter(c => c.s === s), L = o.map(c => 1 / (1 + ((c.m - m) / w) ** 2));
+        let sse = 0; const k = {};
+        for (const r of rows) {
+          let a = 0, b = 1e-9; const o = obs.filter(c => c.row === r), L = o.map(c => 1 / (1 + ((c.m - m) / w) ** 2));
           o.forEach((c, i) => { a += L[i] * c.e; b += L[i] * L[i]; });
-          const k = Math.max(0, a / b); o.forEach((c, i) => { sse += (c.e - k * L[i]) ** 2; });
+          k[r] = Math.max(0, a / b); o.forEach((c, i) => { sse += (c.e - k[r] * L[i]) ** 2; });
         }
-        fits.push({ m, w, sse });
+        fits.push({ m, w, sse, k });
       }
-      const best = fits.reduce((a, b) => b.sse < a.sse ? b : a), limit = best.sse + 0.02 + 2 * best.sse / Math.max(1, obs.length - 2 - strs.length); // 測定のばらつき（約10%）で動きうる範囲
-      const ok = fits.filter(q => q.sse <= limit).map(q => q.m), note = Math.round(best.m);
-      out.push({ f: midiFreq(best.m, a4), m: best.m, err: Math.max(20, (Math.max(...ok) - Math.min(...ok)) * 50), q: 1 / (2 ** (best.w / 12) - 2 ** (-best.w / 12)),
-        cells: near.sort((a, b) => a.s - b.s || a.n - b.n), same: all.filter(c => c.m === note && c.ratio > weak) });
+      const best = fits.reduce((a, b) => b.sse < a.sse ? b : a), limit = best.sse + 0.02 + 2 * best.sse / Math.max(1, obs.length - 2 - rows.length); // 測定のばらつき（約10%）で動きうる範囲
+      const ok = fits.filter(q => q.sse <= limit).map(q => q.m);
+      near.forEach(c => { c.used = true; });
+      // 倍音1本ずつの減り方は、うなりで大きめにばらつく。ばらつきでは説明できないほど合い、別の弦や倍音でもそろうか、音全体でも短いものだけを採る
+      const gain = (obs.reduce((a, c) => a + c.e * c.e, 0) - best.sse) / (sd * sd);
+      if (top.h && (gain < 30 || rows.length < 2 && !near.some(c => cells[c.s][c.n]?.ratio <= weak))) continue;
+      out.push({ f: midiFreq(best.m, a4), m: best.m, err: Math.max(20, (Math.max(...ok) - Math.min(...ok)) * 50), q: 1 / (2 ** (best.w / 12) - 2 ** (-best.w / 12)), sure: gain >= 50 && rows.length > 1,
+        cells: all.filter(c => near.includes(c) || Math.abs(c.m - best.m) <= 0.5).sort((a, b) => a.h - b.h || a.ratio - b.ratio) });
     }
-    return out;
   }
 
   // 反りをどちらへ動かすか。dir: 1 = 締める（反りを減らす）/ −1 = 緩める（反りを増やす）/ 0 = そのまま。
@@ -429,6 +450,6 @@
   // 望む順に並んだ言語コードから、使えるものを選ぶ。日本語も英語も無ければ英語
   const pickLang = list => list.map(l => String(l).toLowerCase().split(/[-_]/)[0]).find(l => l === 'ja' || l === 'en') ?? 'en';
 
-  const api = { pickLang, INSTRUMENTS, noteName, midiFreq, buzzFeiten, blank, instrument, restore, restoreAll, centsPerMm, target, fill, fit, predict, detect, createCapture, level, createDecay, sustainModel, strikeTone, buzzModel, diagnose, BUZZ, BUZZ_HARD, SETUP, resonances, neckAdvice, nutAdvice, heightAdvice, SADDLE_PER_17F };
+  const api = { pickLang, INSTRUMENTS, noteName, midiFreq, buzzFeiten, blank, instrument, restore, restoreAll, centsPerMm, target, fill, fit, predict, detect, createCapture, level, createDecay, sustainModel, partialModels, strikeTone, buzzModel, diagnose, BUZZ, BUZZ_HARD, SETUP, resonances, neckAdvice, nutAdvice, heightAdvice, SADDLE_PER_17F };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

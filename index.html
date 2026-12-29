@@ -71,7 +71,7 @@ table { border-collapse: separate; border-spacing: 2px; font-variant-numeric: ta
 @container (max-width: 190px) { .vmap .cell { font-size: 0; } .axis { font-size: .62rem; } .axis span:nth-child(2):not(:last-child) { display: none; } }
 .badtext { color: var(--bad); } .detail { margin-top: 10px; }
 .plan { padding-left: 1.2em; } .plan li { margin: 8px 0; } .plan button { margin-right: 10px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin-bottom: 12px; } .card { border: 1px solid var(--line); border-left: 5px solid var(--bad); border-radius: 8px; padding: 10px 14px; } .card ul { padding-left: 1.2em; margin: 6px 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin-bottom: 12px; } .card { border: 1px solid var(--line); border-left: 5px solid var(--bad); border-radius: 8px; padding: 10px 14px; } .card ul { padding-left: 1.2em; margin: 6px 0; } .card .list th, .card .list td { padding: 4px 8px 4px 0; vertical-align: top; } .card .list th, .card .list td:last-child { white-space: normal; } .spot { display: inline-block; margin-right: .6em; }
 .hz { margin: 0; } .hz b { font-size: 2rem; font-variant-numeric: tabular-nums; }
 .big { font-size: clamp(1.6rem, 5vw, 2.6rem); font-weight: 700; line-height: 1.25; margin: 4px 0; }
 progress { width: 100%; height: 8px; accent-color: var(--good); }
@@ -273,9 +273,15 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     <h3>弾く力の補正</h3>
     <p>音量そのものではなく減る速さを使うので、強く弾いても弱く弾いても、大きくは変わりません。それでも残る影響は、「弦とフレットの傾向」「弾いた強さ」「その場所だけの差」に分ける計算で、全部の測定からまとめて推定して取り除きます。怪しい所は自動でもう1回測り、弾きそこねと区別します。</p>
     <h3>固有周波数の推定</h3>
-    <p>弦の音が共振の周波数に近いほど、余韻は短くなります。デッドポイントのまわりで余計に短くなった分を共振の山の形に当てはめ、その中心を固有周波数として出します。複数の弦の同じ高さで短くなっているほど、確かな値です。1か所だけのときは目安と考えてください。</p>
+    <p>弦は、基音のほかに2倍・3倍の高さの音（倍音）でも同時に鳴っています。そのどれかが共振の周波数に近いと、当たった倍音だけが余計に早く消えます。たとえば 196 Hz に共振があると、G3 は基音が、G2 は2倍音が、C2 は3倍音が当たります。そこで3つの減り方を分けて測り、それぞれの周波数に並べて共振の山の形に当てはめ、その中心を固有周波数として出します。</p>
     <ul>
-      <li>「±」は推定の幅、Q は共振の鋭さです。Q が大きいほど、狭い範囲だけに影響します。</li>
+      <li>カードの表は、どの倍音が、どこを弾いたときに当たるかです。赤は余韻が見込みの 75% 以下の所、ほかは同じ高さでも無事だった所です。</li>
+      <li>音全体の長さは変わらず、倍音だけが早く消えて音色が変わる所も拾います。</li>
+      <li>「当たった共振」が「–」のデッドポイントは、共振では説明できなかった所です。押さえ方や、フレットの浮き・減りも疑ってください。</li>
+      <li>「何倍音」は弦の側の話です。ネックの共振どうしの周波数は、整数倍には並びません。</li>
+      <li>倍音1本ずつの減り方は、うなりで大きめにばらつきます。ばらつきと区別できない山は出さず、根拠が弱いものには「目安」と付けます。それでも、実際には無い共振が混じることはあります。</li>
+      <li>倍音ごとの記録がない前の版の測定では、音全体の余韻を基音の高さに置いて推定します。1本の弦で5か所以上測り直すと、その弦は倍音ごとの推定に変わります。</li>
+      <li>「±」は推定の幅、Q は共振の鋭さです。Q が大きいほど、狭い範囲だけに影響します。フレットは半音刻みなので、29 より鋭いものは区別できません。</li>
       <li>共振するのがネックかボディかまでは、音だけでは分かりません。</li>
       <li>構え方や手の置き方、ストラップの有無でも変わります。</li>
     </ul>
@@ -290,7 +296,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     <ul>
       <li>Helmut Fleischer（ASA 第137回大会）: <a href="https://acoustics.org/pressroom/httpdocs/137th/fleischer.html">デッドポイントの原因とサステインの測り方</a></li>
       <li>No Treble: <a href="https://www.notreble.com/buzz/2015/08/26/dealing-with-dead-spots-on-the-fretboard/">ヘッドの重さを変えるとデッドポイントが移る</a></li>
-      <li>Paté ほか: <a href="https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A8_Pate_PredictingDecayTime.pdf">共振の測定から弦の減衰時間を予測する</a></li>
+      <li>Paté ほか: <a href="https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A8_Pate_PredictingDecayTime.pdf">倍音ごとの減り方は、その周波数での共振の強さで決まる</a></li>
     </ul>
   </section>
 
@@ -437,9 +443,15 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     <h3>Correcting for how hard you play</h3>
     <p>The app uses the rate of decay, not the volume, so playing hard or softly makes little difference. To remove what’s left, it uses all the measurements to separate the string and fret trend, how hard you played, and what’s specific to that one spot. Suspicious notes are measured a second time automatically to rule out a badly played note.</p>
     <h3>Estimating the resonant frequency</h3>
-    <p>The closer a note is to a resonance, the shorter it rings. The app fits the shape of a resonance peak to the extra loss around a dead spot and reports the center as the resonant frequency. The more strings that die out at the same pitch, the more reliable the value. If only one spot is affected, treat it as a rough guide.</p>
+    <p>A string sounds not only at its fundamental but also at 2 and 3 times that pitch (its harmonics). When one of them is close to a resonance, that harmonic alone dies out sooner. With a resonance at 196 Hz, for example, G3 hits it with its fundamental, G2 with its 2nd harmonic, and C2 with its 3rd. So the app measures the decay of all three separately, lines them up by their own frequencies, fits the shape of a resonance peak, and reports the center as the resonant frequency.</p>
     <ul>
-      <li>“±” is the range of the estimate, and Q is the sharpness of the resonance. The higher the Q, the narrower the range it affects.</li>
+      <li>The table on each card shows which harmonic hits the resonance and where you play it. Red spots ring for 75% of the expected time or less; the others are at the same pitch but unaffected.</li>
+      <li>It also picks up spots where the note lasts as long as usual but one harmonic dies out early and changes the tone.</li>
+      <li>A dead spot with “–” under “Resonance hit” couldn’t be explained by a resonance. Check how you’re fretting it, and look for a loose or worn fret.</li>
+      <li>“2nd” and “3rd harmonic” describe the string. The neck’s own resonances aren’t whole-number multiples of each other.</li>
+      <li>The decay of a single harmonic varies quite a bit because of beating. Peaks that can’t be told apart from that variation are left out, and weakly supported ones are marked “rough guide”. Even so, a resonance that isn’t really there can slip in.</li>
+      <li>Measurements from earlier versions have no data for each harmonic, so the decay of the whole note is placed at the fundamental. Remeasure at least 5 notes on a string to switch that string to the harmonic-by-harmonic estimate.</li>
+      <li>“±” is the range of the estimate, and Q is the sharpness of the resonance. The higher the Q, the narrower the range it affects. Frets are a half step apart, so anything sharper than 29 can’t be told apart.</li>
       <li>Sound alone can’t tell whether it’s the neck or the body that resonates.</li>
       <li>It also changes with how you hold the instrument, where your hands are, and whether you use a strap.</li>
     </ul>
@@ -454,7 +466,7 @@ progress { width: 100%; height: 8px; accent-color: var(--good); }
     <ul>
       <li>Helmut Fleischer (137th ASA meeting): <a href="https://acoustics.org/pressroom/httpdocs/137th/fleischer.html">what causes dead spots and how sustain is measured</a></li>
       <li>No Treble: <a href="https://www.notreble.com/buzz/2015/08/26/dealing-with-dead-spots-on-the-fretboard/">changing the headstock weight moves dead spots</a></li>
-      <li>Paté et al.: <a href="https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A8_Pate_PredictingDecayTime.pdf">predicting string decay times from resonance measurements</a></li>
+      <li>Paté et al.: <a href="https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A8_Pate_PredictingDecayTime.pdf">how fast each harmonic decays depends on the resonance at its frequency</a></li>
     </ul>
   </section>
 

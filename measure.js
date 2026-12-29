@@ -7,6 +7,8 @@
   const take = (map, { s, n }, v) => { const c = map[s][n] ??= []; if (v) map[s][n] = [...c, v.map(x => x == null ? null : +x.toFixed(3))].slice(-KEEP); };
   const topSec = () => Math.max(4, ...M.sus.cells.flat().map(c => c?.sec ?? 0));
   const isDead = c => c?.ratio != null && c.ratio <= DEAD;
+  const PART = [['音全体', 'Whole note'], ['基音', 'Fundamental'], ['2倍音', '2nd harmonic'], ['3倍音', '3rd harmonic']];
+  const part = h => tr(...PART[h]), partRatio = (s, n) => M.sus.parts.map(p => p[s][n]?.ratio); // 倍音ごとの、まわりとの比
   const secs = c => `${c.sec.toFixed(1)} ${tr('秒', 's')}`;
 
   // 列ごとの見た目。cell = { pole, amt, text, tip, cls } | null
@@ -41,7 +43,7 @@
   const record = p => {
     const at = cur, { s, n } = at;
     keep(s, n, p.cents);
-    if (n) take(S.sus, at, p.sus && [p.sus.t, p.sus.l, p.sus.e]);
+    if (n) take(S.sus, at, p.sus && [p.sus.t, p.sus.l, p.sus.e, ...p.sus.h]);
     take(S.buzz, at, p.buzz && [p.buzz.r, p.buzz.l]);
     S.tuned[s] = false; lastAt = at; think();
     const c = M.sus.cells[s][n], b = M.buzz.cells[s][n];
@@ -64,8 +66,8 @@
   // 直前に測った所（または選んだ所）の3つの値と、耳での判定
   const detail = () => {
     const p = cur && S.buzz[cur.s][cur.n] ? cur : lastAt; if (!p) return '';
-    const { s, n } = p, v = Object.values(LAYERS).map(l => l.cell(s, n)?.tip).filter(Boolean), b = M.buzz.cells[s][n];
-    return `<div class="row detail"><b>${place(s, n)}</b><span>${v.join(tr('・', ' · '))}</span>
+    const { s, n } = p, v = Object.values(LAYERS).map(l => l.cell(s, n)?.tip).filter(Boolean), b = M.buzz.cells[s][n], parts = partRatio(s, n).flatMap((r, i) => r == null ? [] : `${part(i + 1)} ${pct(r)}%`);
+    return `<div class="row detail"><b>${place(s, n)}</b><span>${v.join(tr('・', ' · '))}${parts.length ? ` <span class="sub">(${parts.join(tr('・', ' · '))})</span>` : ''}</span>
       ${b ? `<button data-ear="${s},${n}" aria-pressed="${b.ear === true}">${tr('ビビって聞こえた', 'I heard buzz')}</button>${buzzing(b) ? `<button data-clean="${s},${n}">${tr('ビビっていない', 'No buzz here')}</button>` : ''}` : ''}<button data-forget="${s},${n}">${tr('この測定を消す', 'Delete this measurement')}</button></div>`;
   };
 
@@ -76,10 +78,9 @@
     bowed: ['ハイ側（12F〜）だけがビビっています。反りすぎか、ハイ側の弦高不足のときの出方です。', 'Only the high frets (12 and up) buzz. That’s the pattern of too much relief, or action that’s too low up there. '],
     low: ['ビビリが片側に偏らず出ています。弦高が低いときの出方です。', 'The buzz isn’t limited to one end. That’s the pattern of low action. '],
   };
-  const list = c => comma(c.map(({ s, n }) => brief(s, n)));
   const report = () => {
     if (!ready()) return '';
-    const { why } = M, sharp = strings().filter(OCT.sharp), rest = why.total - why.nut.length, [avg] = summary(), oct = OCT.forecast(), D = M.sus.cells.flatMap((r, s) => r.map((c, n) => ({ s, n, ...c }))).filter(c => short(c)).sort((a, b) => a.ratio - b.ratio), waves = C.resonances(M.sus.cells, midi(), S.a4, WEAK);
+    const { why } = M, sharp = strings().filter(OCT.sharp), rest = why.total - why.nut.length, [avg] = summary(), oct = OCT.forecast(), D = M.sus.cells.flatMap((r, s) => r.map((c, n) => ({ s, n, ...c }))).filter(c => short(c)).sort((a, b) => a.ratio - b.ratio), waves = C.resonances(M.sus, midi(), S.a4, WEAK), split = M.sus.parts.flat(2).some(c => c?.ratio != null);
     const heardAll = M.buzz.cells.flat().some(c => c?.v != null), judged = M.sus.cells.flat().some(c => c?.ratio != null);
     const line = (i, name, text) => `<li><button data-step="${i}">${name}</button><span>${text}</span></li>`;
     return `<section><h2>${tr('診断と、調整の順番', 'Diagnosis and order of adjustment')}</h2><ol class="plan">
@@ -91,18 +92,26 @@
       <p class="sub">${tr('ビビリの判定はベータ版です。耳で聞いた印象と違う所は、マスを選んで直してください。', 'Buzz detection is in beta. If your ears disagree, select the cell and correct it. ')}<a href="#help-buzz">${tr('判定のしかた', 'How it’s judged')}</a></p>
       ${M.buzz.dark ? `<p class="warntext">${tr('高い音がほとんど入ってきていないため、ビビリを判定できていません。トーンを全開にして測り直してください。', 'Buzz can’t be judged because almost no high frequencies are coming in. Turn the tone all the way up and measure again.')}</p>` : ''}</section>
       <section><h2>${tr('デッドポイントと共振', 'Dead spots and resonance')}</h2>
-      ${D.length ? `<div class="cards">${waves.map(resonance).join('')}</div>
-      <div class="scroll"><table class="list"><tr><th>${tr('場所', 'Position')}</th><th>${tr('音', 'Note')}</th><th>${tr('周波数', 'Frequency')}</th><th>${tr('サステイン', 'Sustain')}</th><th>${tr('まわりとの比', 'vs. neighbors')}</th><th>${tr('判定', 'Verdict')}</th></tr>
-      ${D.map(c => `<tr><td><b>${place(c.s, c.n)}</b></td><td>${C.noteName(midi()[c.s] + c.n)}</td><td>${C.midiFreq(midi()[c.s] + c.n, S.a4).toFixed(1)} Hz</td><td>${secs(c)}</td><td>${pct(c.ratio)}%</td><td>${isDead(c) ? `<b class="badtext">${tr('デッドポイント', 'Dead spot')}</b>` : tr('弱め', 'Weak')}</td></tr>`).join('')}</table></div>
-      <p class="sub">${tr('弾く強さの影響は取り除いてあります。ネックやボディの共振が原因なので、反りや弦高の調整ではほとんど動きません。', 'The effect of how hard you played is removed. Dead spots come from neck and body resonances, so adjusting relief or action barely moves them. ')}<a href="#help-dead">${tr('対策を見る', 'What you can do')}</a></p>` : judged ? `<p class="done">✓ ${tr('デッドポイントは見つかっていません', 'No dead spots found')}</p>` : `<p class="sub">${tr('1本の弦で5か所測ると判定を始めます。', 'Judging starts once 5 notes on one string are measured.')}</p>`}</section>`;
+      ${waves.length ? `<p class="sub">${tr('弦は、基音のほかに2倍・3倍の高さの音（倍音）でも鳴っています。そのどれかが共振に当たると、当たった倍音だけが早く消えます。% は、まわりの傾向と比べた余韻の長さです。', 'A string sounds not only at its fundamental but also at 2 and 3 times that pitch (harmonics). When one of them hits a resonance, that harmonic alone dies out early. The % is how long it rings compared with its neighbors. ')}</p><div class="cards">${waves.map(w => resonance(w, waves)).join('')}</div>` : ''}
+      ${D.length ? `<div class="scroll"><table class="list"><tr><th>${tr('場所', 'Position')}</th><th>${tr('音', 'Note')}</th><th>${tr('サステイン', 'Sustain')}</th><th>${split ? part(0) : tr('まわりとの比', 'vs. neighbors')}</th>${split ? `${[1, 2, 3].map(h => `<th>${part(h)}</th>`).join('')}<th>${tr('当たった共振', 'Resonance hit')}</th>` : ''}<th>${tr('判定', 'Verdict')}</th></tr>
+      ${D.map(c => `<tr><td><b>${place(c.s, c.n)}</b></td><td>${C.noteName(midi()[c.s] + c.n)} <span class="sub">${C.midiFreq(midi()[c.s] + c.n, S.a4).toFixed(1)} Hz</span></td><td>${secs(c)}</td><td>${pct(c.ratio)}%</td>${split ? `${partRatio(c.s, c.n).map(r => `<td>${ratio(r)}</td>`).join('')}<td>${waves.flatMap(w => w.cells.filter(q => q.s === c.s && q.n === c.n && q.ratio <= WEAK).map(q => `${part(q.h)} → ${hz(w)} Hz`)).join('<br>') || '–'}</td>` : ''}<td>${isDead(c) ? `<b class="badtext">${tr('デッドポイント', 'Dead spot')}</b>` : tr('弱め', 'Weak')}</td></tr>`).join('')}</table></div>
+      ${split ? '' : `<p>${tr('この測定には、倍音ごとの記録がありません。マスを押して1本の弦で5か所以上測り直すと、その弦は、どの倍音が共振に当たったかまで出ます。', 'These measurements have no data for each harmonic. Press cells to remeasure at least 5 notes on a string, and the app will show which harmonic hits a resonance on that string.')}</p>`}
+      <p class="sub">${tr('弾く強さの影響は取り除いてあります。ネックやボディの共振が原因なので、反りや弦高の調整ではほとんど動きません。', 'The effect of how hard you played is removed. Dead spots come from neck and body resonances, so adjusting relief or action barely moves them. ')}<a href="#help-dead">${tr('対策を見る', 'What you can do')}</a></p>` : judged ? `<p class="done">✓ ${waves.length ? tr('音全体が早く消えるデッドポイントは見つかっていません', 'No dead spots found where the whole note dies out') : tr('デッドポイントは見つかっていません', 'No dead spots found')}</p>` : `<p class="sub">${tr('1本の弦で5か所測ると判定を始めます。', 'Judging starts once 5 notes on one string are measured.')}</p>`}</section>`;
   };
-  // 共振1つ分。弦の音と重なるほど余韻が短くなる
-  const resonance = w => {
-    const note = Math.round(w.m), off = (w.m - note) * 100, down = w.cells[0], lower = (w.f * (1 - 2 ** (-(50 + off) / 1200))).toFixed(1);
-    return `<div class="card"><p class="sub">${tr('推定した固有周波数', 'Estimated resonant frequency')}</p><p class="hz"><b>${w.f.toFixed(w.f < 100 ? 1 : 0)}</b> Hz <span class="sub">± ${(w.f * (2 ** (w.err / 1200) - 1)).toFixed(1)}</span></p>
-      <p>${tr(`${C.noteName(note)} から ${sg(off, 0)} セント・鋭さ`, `${sg(off, 0)} cents from ${C.noteName(note)} · sharpness`)} Q ≈ ${w.q.toFixed(0)}</p>
-      <ul class="sub"><li>${tr('影響を受けた所', 'Affected')}: ${list(w.cells)}</li>
-      ${w.same.length ? `<li>${tr(`同じ ${C.noteName(note)} でも伸びる所: ${list(w.same)}（こちらで弾けば避けられます）`, `Same ${C.noteName(note)}, but it rings: ${list(w.same)} (play it there to avoid the problem)`)}</li>` : ''}
+  const ratio = r => r == null ? '–' : r <= WEAK ? `<b class="badtext">${pct(r)}%</b>` : `${pct(r)}%`;
+  const hz = w => w.f.toFixed(w.f < 100 ? 1 : 0);
+  // 共振1つ分。どの倍音が、どこを弾いたときに当たるか
+  const resonance = (w, waves) => {
+    const note = Math.round(w.m), off = (w.m - note) * 100, hit = w.cells.filter(c => c.ratio <= WEAK), down = hit[0], lower = (w.f * (1 - 2 ** (-(50 + off) / 1200))).toFixed(1);
+    const rows = [0, 1, 2, 3].map(h => [h, w.cells.filter(c => c.h === h)]).filter(([, c]) => c.length), name = h => C.noteName(Math.round(w.m - 12 * Math.log2(h || 1)));
+    // 倍音の記録が無いとき: この音の2倍・3倍が、別に見つかった共振と重なるなら、そちらが原因かもしれない
+    const [other, k] = hit.some(c => c.h) ? [] : [2, 3].flatMap(k => waves.filter(o => Math.abs(o.m - w.m - 12 * Math.log2(k)) <= 0.6).map(o => [o, k]))[0] ?? [];
+    return `<div class="card"><p class="sub">${tr('推定した固有周波数', 'Estimated resonant frequency')}${w.sure ? '' : tr('（目安）', ' (rough guide)')}</p><p class="hz"><b>${hz(w)}</b> Hz <span class="sub">± ${(w.f * (2 ** (w.err / 1200) - 1)).toFixed(1)}</span></p>
+      <p>${tr(`${C.noteName(note)} から ${sg(off, 0)} セント・鋭さ`, `${sg(off, 0)} cents from ${C.noteName(note)} · sharpness`)} Q ${w.q > 28 ? '≥' : '≈'} ${w.q.toFixed(0)}</p>
+      <table class="list"><tr><th>${tr('当たる倍音', 'What hits it')}</th><th>${tr('近い音', 'Closest note')}</th><th>${tr('余韻', 'Ring')}</th></tr>
+      ${rows.map(([h, c]) => `<tr><td>${part(h)}</td><td>${name(h)}</td><td>${c.map(q => `<span class="spot">${brief(q.s, q.n)} (${ratio(q.ratio)})</span>`).join(' ')}</td></tr>`).join('')}</table>
+      <ul class="sub">${other ? `<li>${tr(`この音の${k}倍音は ${hz(other)} Hz の共振とも重なるので、そちらが原因かもしれません`, `The ${k === 2 ? '2nd' : '3rd'} harmonic of this note also falls on the ${hz(other)} Hz resonance, which may be the real cause`)}</li>` : ''}
+      ${rows.some(([, c]) => c.some(q => q.ratio <= WEAK) && c.some(q => q.ratio > WEAK)) ? `<li>${tr('同じ行の、赤くない所で弾けば避けられます', 'To avoid the problem, play it at a spot in the same row that isn’t red')}</li>` : ''}
       <li>${tr(`共振は動かないので、半音下げチューニングだと ${down.s + 1}弦 ${down.n + 1}F あたりへ移ります`, `The resonance stays put, so tuning down a half step moves it to around ${brief(down.s, down.n + 1)}`)}</li>
       <li>${tr(`重りをヘッドに付けて約 ${lower} Hz 下げると、音と音の間に入って目立ちにくくなります`, `A weight on the headstock that lowers it by about ${lower} Hz puts it between two notes, where it’s less noticeable`)}</li></ul></div>`;
   };

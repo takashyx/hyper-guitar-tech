@@ -100,13 +100,13 @@ assert.equal(feed(0.1, 100, 2000).status, 'off'); // 半音違い
 for (const id of Object.keys(C.INSTRUMENTS)) {
   const a = C.instrument(id);
   Object.assign(a, { name: 'メイン', a4: 442, temper: 'bf', cap: 0, area: [0, 2, 12, 21] });
-  a.open[1] = -3.2; a.rel[1][12] = 4.5; a.pos[1] = 1.4; a.over[1] = 2; a.tuned[1] = true; a.sus[1][3] = [[4.2, -31, 0.05], [4, -20, 0.1]];
+  a.open[1] = -3.2; a.rel[1][12] = 4.5; a.pos[1] = 1.4; a.over[1] = 2; a.tuned[1] = true; a.sus[1][3] = [[4.2, -31, 0.05], [4, -20, 0.1, 5.1, null, 0.9]];
   a.buzz[1][3] = [[-41.5, -20], [null, -22]]; a.buzz[0][0] = []; a.ear[1][3] = true; a.recheck[1] = true; a.relief = 0.31; a.height[1] = 1.8; a.nut[1] = 0.22; a.nutGoal = 0.12; a.prev = [3.2, 2, 5];
   const json = JSON.stringify({ i: 0, list: [a] });
   const [b] = C.restoreAll(JSON.parse(json));
   assert.equal(JSON.stringify({ i: 0, list: [b] }), json);
 }
-const bad = C.restore({ inst: 'bass4', name: 5, a4: '"><img>', frets: 1e9, area: [0, 'x'], bf: [['<b>']], rel: 'x', open: [NaN, '1'], pos: null, sus: [[['x']], [[[1e9, 0, 0], [1, 'a', 0]]]] });
+const bad = C.restore({ inst: 'bass4', name: 5, a4: '"><img>', frets: 1e9, area: [0, 'x'], bf: [['<b>']], rel: 'x', open: [NaN, '1'], pos: null, sus: [[['x']], [[[1e9, 0, 0], [1, 'a', 0], [1, 0, 0, 'x', 1, 1], [1, 0, 0, 1]]]] });
 bad.sus = bad.sus.map(r => r.filter(c => c?.length));
 assert.deepEqual(bad, C.instrument('bass4'));
 for (const d of [null, 3, {}, { list: 'x' }, { list: [null, {}, { inst: 'constructor' }] }]) assert.deepEqual(C.restoreAll(d), []);
@@ -134,6 +134,7 @@ for (const f of [31, 41, 98, 147, 330, 660]) for (const t30 of [0.8, 2, 5, 12]) 
   for (const q of [soft, hard]) { assert.equal(q.status, 'done', `${f}Hz ${t30}s ${q.status}`); assert(q.est.t / t30 > 0.8 && q.est.t / t30 < 1.08, `${f}Hz ${t30}s → ${q.est.t}`); }
   assert(Math.abs(Math.log2(soft.est.t / hard.est.t)) < 0.1, '傾きから出すので、弾く強さで変わらない');
   near(hard.est.l - soft.est.l, 20 * Math.log10(15), 1, '弾いた強さ');
+  hard.est.h.forEach((t, h) => near(t * (1 + h * 0.15) / t30, 1, 0.08, `${f}Hz ${t30}s ${h + 1}倍音のサステイン`));
 }
 assert.equal(ring({ f: 98, t30: 5, mute: 0.8 }).status, 'cut'); // 途中で手で止めた
 assert.equal(ring({ f: 41, t30: 5, mute: 1 }).status, 'cut');
@@ -209,11 +210,31 @@ let far = 0, inside = 0; const TRY = 40;
 for (let k = 0; k < TRY; k++) {
   const midi = C.INSTRUMENTS[['guitar', 'bass4', 'bass5'][k % 3]].midi, at = midi[0] + 7 + rnd() * 6, w = 0.8 + rnd() * 0.8, force = midi.map((_, s) => s ? 0.6 + rnd() : 2);
   const sus = midi.map((m, s) => Array.from({ length: 13 }, (_, n) => n ? [0, 1].map(() => { const d = gauss() * 4; return [2 ** (2.5 + s * 0.15 - n / 15) / (1 + force[s] / (1 + ((m + n - at) / w) ** 2)) * 2 ** (-0.03 * d + gauss() * 0.1), -30 + d, 0.08]; }) : null));
-  const q = C.resonances(C.sustainModel(sus).cells, midi, 440), e = Math.abs(q[0]?.m - at) * 100;
+  const q = C.resonances(C.sustainModel(sus), midi, 440), e = Math.abs(q[0]?.m - at) * 100;
   assert.equal(q.length, 1, `共振が ${q.length} 個`); far = Math.max(far, e); inside += e <= q[0].err;
 }
 assert(far < 50 && inside >= 0.8 * TRY, `共振のずれ 最大 ${far} セント、範囲内 ${inside}/${TRY}`);
-assert.deepEqual(C.resonances([[], []], [40, 45], 440), []);
+assert.deepEqual(C.resonances({ cells: [[], []] }, [40, 45], 440), []);
+
+// 倍音ごとの記録があれば、何倍音が当たったかまで言い当てる。基音では届かない高さの共振も見つけ、共振が無ければ何も出さない
+{
+  const midi = C.INSTRUMENTS.guitar.midi, find = at => {
+    const sus = midi.map(m => Array.from({ length: 13 }, (_, n) => {
+      if (!n) return null;
+      const h = [1, 2, 3].map(h => 2 ** (2.5 - n / 15 - h * 0.2 + gauss() * 0.2) / (1 + (at ? 2 / (1 + ((m + n + 12 * Math.log2(h) - at) / 0.5) ** 2) : 0)));
+      return [[Math.max(...h), -30 + gauss() * 4, 0.08, ...h]];
+    }));
+    return C.resonances({ ...C.sustainModel(sus), parts: C.partialModels(sus) }, midi, 440);
+  };
+  let found = 0, ghost = 0;
+  for (let k = 0; k < 30; k++) {
+    const at = k % 2 ? 56 + rnd() * 4 : 82 + rnd() * 4, q = find(at), hit = q.find(w => Math.abs(w.m - at) < 0.6); // G3 前後（基音と2倍音）と G♯5 前後（ほとんど倍音だけ）
+    found += !!hit; ghost += q.length - !!hit + find(null).length;
+    for (const c of hit?.cells ?? []) assert(Math.abs(midi[c.s] + c.n + 12 * Math.log2(c.h) - at) < 2.7);
+    if (hit) assert(hit.cells.some(c => c.h > 1 && c.ratio <= 0.75), '倍音で当たった所が出る');
+  }
+  assert(found >= 28 && ghost <= 6, `見つけた ${found}/30、余計 ${ghost}`);
+}
 
 // ---- ネック・ナット・弦高の助言 ----
 { // 開放だけビビる弦はナット。1F もビビる弦や、1F を測っていない弦は決めつけない
